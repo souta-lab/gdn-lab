@@ -8,10 +8,16 @@ version = "0.1.0"
 requires-python = ">=3.10"
 # torch: the code uses only long-stable APIs (einsum, MultiheadAttention
 # with batch_first, torch.testing.assert_close). The >=2.0 floor keeps the
-# supported range explicit and <3 guards against a future major break;
-# every torch 2.x release line covers Python 3.10-3.12, matching the CI
-# matrix in .github/workflows/ci.yml.
-dependencies = ["torch>=2.0,<3", "numpy"]
+# supported range explicit and <3 guards against a future major break.
+# Across the range every CI Python (3.10-3.13) has wheels: torch gained
+# cp313 wheels in 2.5.0, and pip picks the newest 2.x line compatible
+# with the running interpreter.
+# numpy: same explicit-range policy as torch. The >=2.1 floor is the
+# first numpy line with cp313 wheels (1.26.x and 2.0.x have none), so
+# the range covers Python 3.10-3.13; <3 guards against a future major
+# break. On Python 3.10 pip resolves to numpy 2.2.x, the last line
+# supporting 3.10 (numpy >=2.3 requires Python >=3.11).
+dependencies = ["torch>=2.0,<3", "numpy>=2.1,<3"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
