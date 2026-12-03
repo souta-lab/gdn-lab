@@ -7,8 +7,8 @@ name = "gdn-lab"
 version = "0.1.0"
 requires-python = ">=3.10"
 # torch: the code uses only long-stable APIs (einsum, MultiheadAttention
-# with batch_first, torch.testing.assert_close). The >=2.0 floor keeps the
-# supported range explicit and <3 guards against a future major break.
+# with batch_first, torch.testing.assert_close). The >=2.14.1 floor keeps
+# the supported range explicit and <3 guards against a future major break.
 # Across the range every CI Python (3.10-3.13) has wheels: torch gained
 # cp313 wheels in 2.5.0, and pip picks the newest 2.x line compatible
 # with the running interpreter.
