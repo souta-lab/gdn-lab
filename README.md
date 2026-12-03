@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/python-%3E%3D3.10-blue" alt="Python >= 3.10">
   <img src="https://img.shields.io/badge/pytorch-CPU-orange" alt="PyTorch CPU">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
-  <img src="https://img.shields.io/badge/tests-9%20passed-brightgreen" alt="9 tests passed">
+  <img src="https://img.shields.io/badge/tests-9%20passed%2C%201%20skipped-brightgreen" alt="9 tests passed, 1 skipped">
 </p>
 
 ---

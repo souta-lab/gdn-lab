@@ -6,7 +6,12 @@ build-backend = "setuptools.build_meta"
 name = "gdn-lab"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["torch", "numpy"]
+# torch: the code uses only long-stable APIs (einsum, MultiheadAttention
+# with batch_first, torch.testing.assert_close). The >=2.0 floor keeps the
+# supported range explicit and <3 guards against a future major break;
+# every torch 2.x release line covers Python 3.10-3.12, matching the CI
+# matrix in .github/workflows/ci.yml.
+dependencies = ["torch>=2.0,<3", "numpy"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
