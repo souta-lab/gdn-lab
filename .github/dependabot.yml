@@ -15,3 +15,10 @@ updates:
       # Ignore only this version; future torch releases still update.
       - dependency-name: "torch"
         versions: ["2.14.1"]
+      # numpy 2.2.6 equals the current floor in pyproject.toml and is the
+      # newest numpy resolvable on Python 3.10 (numpy >=2.3 requires
+      # Python >=3.11), so Dependabot attempts the same no-op bump and
+      # fails with "Expected content to change!" (run 48236512103).
+      # Ignore only this version; future numpy releases still update.
+      - dependency-name: "numpy"
+        versions: ["2.2.6"]
