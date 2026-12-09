@@ -8,3 +8,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # torch 2.14.1 equals the current floor in pyproject.toml and is the
+      # newest torch resolvable on Python 3.10, so Dependabot attempts a
+      # no-op bump and fails with "Expected content to change!".
+      # Ignore only this version; future torch releases still update.
+      - dependency-name: "torch"
+        versions: ["2.14.1"]
