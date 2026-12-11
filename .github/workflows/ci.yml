@@ -22,6 +22,8 @@ jobs:
       # Install the CPU-only torch wheel first: the plain PyPI wheel pulls in
       # the full CUDA stack, which the tests do not need. With torch already
       # satisfied, the editable install below will not replace it.
-      - run: pip install --index-url https://download.pytorch.org/whl/cpu torch
+      # Range mirrors pyproject.toml: unpinned, a future torch 3.x would be
+      # installed here then replaced by the PyPI CUDA wheel below.
+      - run: pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.14.1,<3"
       - run: pip install -e ".[dev]"
       - run: pytest
