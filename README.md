@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/python-%3E%3D3.10-blue" alt="Python >= 3.10">
   <img src="https://img.shields.io/badge/pytorch-CPU-orange" alt="PyTorch CPU">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
-  <img src="https://img.shields.io/badge/tests-9%20passed%2C%201%20skipped-brightgreen" alt="9 tests passed, 1 skipped">
+  <img src="https://img.shields.io/badge/tests-13%20passed%2C%201%20skipped-brightgreen" alt="13 tests passed, 1 skipped">
 </p>
 
 ---
@@ -30,6 +30,7 @@
 - [Experiment: GDN vs attention on associative recall](#-experiment-gdn-vs-attention-on-associative-recall)
 - [Round 2: hypothesis sweep for the generalization gap](#-round-2-hypothesis-sweep-for-the-generalization-gap)
 - [Round 3: sequence-length generalization](#-round-3-sequence-length-generalization)
+- [Sequence-length sweep CLI and CSV dataset](#-sequence-length-sweep-cli-and-csv-dataset)
 - [Limitations](#️-limitations)
 - [References](#-references)
 
@@ -105,10 +106,14 @@ scripts/
   overfit_probe.py  # can GDN memorize a fixed 256-example set? (yes, see below)
   round2.py         # round-2 hypothesis sweep (gate init / LR / state size / length)
   round3.py         # round-3 length generalization (train 8 pairs, eval 8..24 pairs)
+  length_sweep.py   # full train x eval sequence-length sweep CLI (CSV + JSON output)
 results/
   round3.json       # machine-readable round-3 measurements and provenance
+  length_sweep.csv  # flat CSV dataset (72 rows: 3 train lengths x 4 models x 6 eval lengths)
+  length_sweep.json # JSON sidecar with full sweep config and rows
 tests/
-  test_gdn.py       # invariants, form equivalence, gradients, gates, data sanity
+  test_gdn.py          # invariants, form equivalence, gradients, gates, data sanity
+  test_length_sweep.py # CLI parsing, grid validation, deterministic CSV/JSON output
 ```
 
 ---
@@ -119,7 +124,7 @@ tests/
 python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 
-.venv/bin/python -m pytest -q          # 9 passed, 1 skipped (chunkwise not shipped)
+.venv/bin/python -m pytest -q          # 13 passed, 1 skipped (chunkwise not shipped)
 .venv/bin/python scripts/train_recall.py
 ```
 
@@ -327,6 +332,60 @@ roughly 1.5 to 2.2 pt). One fixed-seed pass, no re-rolls.
   positional table, this round measures length generalization under untrained
   tail positions rather than RoPE or no-position-embedding (NoPE) setups; a
   NoPE or relative-position control is left for a future round.
+
+---
+
+## 📈 Sequence-length sweep CLI and CSV dataset
+
+`scripts/length_sweep.py` generalizes Round 3 into a full train-length by
+eval-length sweep CLI with flat CSV output (`results/length_sweep.csv`, 72
+rows) and an optional JSON sidecar (`results/length_sweep.json`).
+
+**Pre-registered sweep.** Every model (`gdn-1L`, `attn-1L`, `gdn-2L`,
+`attn-2L`) is trained once per `train_pairs` in `{4, 8, 16}` (sequence lengths
+`9, 17, 33`) for 600 steps (AdamW, lr 3e-3, constant schedule, batch 64,
+`d_model=64`, `heads=4`, `seed=0`, CPU 1 thread per run,
+`torch.use_deterministic_algorithms(True)`, PyTorch `2.16.0+cpu`, base commit
+`f4da14d`), with the positional table sized for `max_pairs=32` (65 positions).
+Each trained model is evaluated on 512 fresh examples at `eval_pairs` in
+`{4, 8, 12, 16, 24, 32}` (sequence lengths `9, 17, 25, 33, 49, 65`, generator
+seed `1000 + eval_pairs`; chance = 3.125%).
+
+```bash
+.venv/bin/python scripts/length_sweep.py --jobs 4 \
+  --csv-out results/length_sweep.csv --json-out results/length_sweep.json
+```
+
+| Train pairs | Model | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 (9 tok) | `gdn-1L` | 1.7878 | 28.52% | 14.65% | 10.74% | 10.55% | 6.84% | 6.64% |
+| 4 (9 tok) | `attn-1L` | 1.6823 | 26.95% | 19.73% | 16.80% | 11.91% | 11.91% | 7.62% |
+| 4 (9 tok) | `gdn-2L` | 1.5136 | 27.93% | 15.43% | 8.98% | 9.77% | 7.23% | 5.86% |
+| 4 (9 tok) | `attn-2L` | 0.0069 | **99.80%** | **46.48%** | **33.20%** | **20.70%** | **16.99%** | **16.21%** |
+| 8 (17 tok) | `gdn-1L` | 2.8449 | 29.10% | 19.73% | 12.30% | 10.55% | 7.62% | 7.23% |
+| 8 (17 tok) | `attn-1L` | 2.4745 | 29.10% | 22.66% | 16.99% | 13.28% | 12.11% | 7.62% |
+| 8 (17 tok) | `gdn-2L` | 2.5685 | 28.12% | 16.99% | 13.09% | 10.94% | 7.23% | 7.81% |
+| 8 (17 tok) | `attn-2L` | 1.6822 | **70.31%** | **52.54%** | **33.40%** | **23.44%** | **15.43%** | **14.26%** |
+| 16 (33 tok) | `gdn-1L` | 3.2873 | 22.66% | 15.43% | 11.52% | 8.59% | 7.42% | 6.64% |
+| 16 (33 tok) | `attn-1L` | 2.7287 | 29.10% | **19.53%** | **14.84%** | **14.84%** | **10.35%** | **9.57%** |
+| 16 (33 tok) | `gdn-2L` | 3.3588 | 12.50% | 12.89% | 10.35% | 6.84% | 8.01% | 8.79% |
+| 16 (33 tok) | `attn-2L` | 3.0823 | **31.05%** | 14.84% | 10.74% | 10.94% | 6.84% | 5.08% |
+
+### Reading the sweep
+
+- **Short training (`train_pairs=4`)**: `attn-2L` solves in-distribution recall
+  within 600 steps (99.80%, loss 0.0069) and decays roughly as the trained
+  prefix fraction past `p=4`, staying ahead of all other models through `p=32`
+  (16.21%).
+- **Medium training (`train_pairs=8`)**: at 600 steps `attn-2L` is mid-climb
+  (52.54% at `p=8`, 70.31% at `p=4`, vs 100.00% at 1,200 steps in Round 3) and
+  still leads every eval length.
+- **Longer training (`train_pairs=16`)**: at the fixed 600-step budget, neither
+  `attn-2L` nor GDN breaks out of the low-accuracy regime (loss > 3.0 for
+  `attn-2L`, `gdn-1L`, and `gdn-2L`); `attn-1L` holds the highest accuracy at
+  `p>=8` (14.84% at `p=16`, 9.57% at `p=32`), while `gdn-2L` trails `attn-1L`
+  but edges past `attn-2L` at `p=24` and `p=32` (8.01% / 8.79% vs 6.84% /
+  5.08%).
 
 ---
 
