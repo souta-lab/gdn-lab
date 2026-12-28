@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/python-%3E%3D3.10-blue" alt="Python >= 3.10">
   <img src="https://img.shields.io/badge/pytorch-CPU-orange" alt="PyTorch CPU">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
-  <img src="https://img.shields.io/badge/tests-13%20passed%2C%201%20skipped-brightgreen" alt="13 tests passed, 1 skipped">
+  <img src="https://img.shields.io/badge/tests-15%20passed%2C%201%20skipped-brightgreen" alt="15 tests passed, 1 skipped">
 </p>
 
 ---
@@ -124,7 +124,7 @@ tests/
 python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 
-.venv/bin/python -m pytest -q          # 13 passed, 1 skipped (chunkwise not shipped)
+.venv/bin/python -m pytest -q          # 15 passed, 1 skipped (chunkwise not shipped)
 .venv/bin/python scripts/train_recall.py
 ```
 
@@ -354,6 +354,17 @@ seed `1000 + eval_pairs`; chance = 3.125%).
 ```bash
 .venv/bin/python scripts/length_sweep.py --jobs 4 \
   --csv-out results/length_sweep.csv --json-out results/length_sweep.json
+```
+
+Pass `--no-pos-emb` to run the NoPE (no positional embedding) control mode, and
+optionally `--compare-with` / `--compare-out` to emit a side-by-side CSV against
+an absolute-position baseline:
+
+```bash
+.venv/bin/python scripts/length_sweep.py --no-pos-emb --jobs 4 \
+  --csv-out results/length_sweep_nope.csv \
+  --compare-with results/length_sweep.csv \
+  --compare-out results/length_sweep_nope_vs_abs.csv
 ```
 
 | Train pairs | Model | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
