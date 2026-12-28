@@ -1,0 +1,94 @@
+{
+  "provenance": {
+    "base_commit": "0460746",
+    "script": "scripts/round3.py",
+    "date": "2026-12-28",
+    "torch_version": "2.16.0+cpu",
+    "device": "cpu",
+    "deterministic_algorithms": true,
+    "execution": "4 runs executed independently with --runs <name> and torch.set_num_threads(1)"
+  },
+  "config": {
+    "train_pairs": 8,
+    "train_seq_len": 17,
+    "eval_pairs": [8, 12, 16, 24],
+    "eval_seq_lens": [17, 25, 33, 49],
+    "eval_n": 512,
+    "eval_seed_formula": "1000 + n_pairs",
+    "n_keys": 32,
+    "n_values": 32,
+    "chance_accuracy": 0.03125,
+    "seed": 0,
+    "steps": 1200,
+    "batch_size": 64,
+    "lr": 0.003,
+    "schedule": "constant",
+    "d_model": 64,
+    "heads": 4,
+    "max_pairs": 24,
+    "max_positions": 49,
+    "num_threads": 1
+  },
+  "runs": [
+    {
+      "name": "gdn-1L",
+      "block": "gdn",
+      "params": 64104,
+      "layers": 1,
+      "steps": 1200,
+      "loss": 2.300987720489502,
+      "seconds": 222.74369245300022,
+      "accs": {
+        "8": 0.171875,
+        "12": 0.123046875,
+        "16": 0.1015625,
+        "24": 0.087890625
+      }
+    },
+    {
+      "name": "attn-1L",
+      "block": "attn",
+      "params": 59424,
+      "layers": 1,
+      "steps": 1200,
+      "loss": 2.2887766361236572,
+      "seconds": 102.327642578,
+      "accs": {
+        "8": 0.21484375,
+        "12": 0.1796875,
+        "16": 0.123046875,
+        "24": 0.130859375
+      }
+    },
+    {
+      "name": "gdn-2L",
+      "block": "gdn",
+      "params": 118768,
+      "layers": 2,
+      "steps": 1200,
+      "loss": 2.239194631576538,
+      "seconds": 338.6678980360002,
+      "accs": {
+        "8": 0.181640625,
+        "12": 0.1171875,
+        "16": 0.10546875,
+        "24": 0.095703125
+      }
+    },
+    {
+      "name": "attn-2L",
+      "block": "attn",
+      "params": 109408,
+      "layers": 2,
+      "steps": 1200,
+      "loss": 0.000975970586296171,
+      "seconds": 169.12906307999992,
+      "accs": {
+        "8": 1.0,
+        "12": 0.642578125,
+        "16": 0.45703125,
+        "24": 0.3203125
+      }
+    }
+  ]
+}

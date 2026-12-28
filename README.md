@@ -29,6 +29,7 @@
 - [Quick start](#-quick-start)
 - [Experiment: GDN vs attention on associative recall](#-experiment-gdn-vs-attention-on-associative-recall)
 - [Round 2: hypothesis sweep for the generalization gap](#-round-2-hypothesis-sweep-for-the-generalization-gap)
+- [Round 3: sequence-length generalization](#-round-3-sequence-length-generalization)
 - [Limitations](#️-limitations)
 - [References](#-references)
 
@@ -103,6 +104,9 @@ scripts/
   train_recall.py   # trains both models on identical streams, prints a table
   overfit_probe.py  # can GDN memorize a fixed 256-example set? (yes, see below)
   round2.py         # round-2 hypothesis sweep (gate init / LR / state size / length)
+  round3.py         # round-3 length generalization (train 8 pairs, eval 8..24 pairs)
+results/
+  round3.json       # machine-readable round-3 measurements and provenance
 tests/
   test_gdn.py       # invariants, form equivalence, gradients, gates, data sanity
 ```
@@ -272,6 +276,57 @@ remaining candidate list: short convolutions on q/k/v, per-channel
 (vector) decay instead of a scalar per head, and multi-seed statistics
 (all round-2 numbers are seed 0). The gap itself survives round 2
 intact.
+
+---
+
+## 📏 Round 3: sequence-length generalization
+
+Round 3 (`scripts/round3.py`, raw numbers and provenance in
+`results/round3.json`) tests how GDN and causal attention generalize past the
+training sequence length on MQAR-lite.
+
+**Pre-registered setup.** Every model trains on `n_pairs=8` (sequence length
+17) for 1,200 steps (AdamW, lr 3e-3, constant schedule, batch 64, `d_model=64`,
+`heads=4`, `seed=0`, CPU 1 thread, `torch.use_deterministic_algorithms(True)`,
+PyTorch `2.16.0+cpu`, base commit `0460746`). The learned positional table is
+sized for the longest evaluation length (`max_pairs=24`, 49 positions), so
+positions 17..48 remain at their random initialization during training. Each
+trained model is evaluated on 512 fresh examples at `n_pairs` in
+`{8, 12, 16, 24}` (sequence lengths `17, 25, 33, 49`), with generator seed
+`1000 + n_pairs` (chance accuracy = 1/32 = 3.125%; binomial 1 SE at n=512 is
+roughly 1.5 to 2.2 pt). One fixed-seed pass, no re-rolls.
+
+```bash
+.venv/bin/python scripts/round3.py --json-out results/round3.json
+```
+
+| Model | Params | Final train loss | p=8 (17 tok) | p=12 (25 tok) | p=16 (33 tok) | p=24 (49 tok) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gdn-1L` | 64,104 | 2.3010 | 17.19% | 12.30% | 10.16% | 8.79% |
+| `attn-1L` | 59,424 | 2.2888 | 21.48% | 17.97% | 12.30% | 13.09% |
+| `gdn-2L` | 118,768 | 2.2392 | 18.16% | 11.72% | 10.55% | 9.57% |
+| `attn-2L` | 109,408 | 0.0010 | **100.00%** | **64.26%** | **45.70%** | **32.03%** |
+
+### Reading the round-3 results
+
+- **2-layer attention degrades sharply past train length, yet stays well ahead.**
+  `attn-2L` solves the in-distribution 8-pair split (100.00%, 512/512) and drops
+  to 64.26% at 12 pairs, 45.70% at 16 pairs, and 32.03% at 24 pairs. Notably,
+  those numbers track the fraction of pairs inside the trained 8-pair prefix
+  (`8/12 = 66.67%`, `8/16 = 50.00%`, `8/24 = 33.33%`), consistent with an
+  induction circuit that relies on trained absolute positional embeddings and
+  fails when the matching pair falls in the untrained positional tail.
+- **GDN does not overtake attention at longer lengths here.** Both `gdn-1L` and
+  `gdn-2L` start in the same 17 to 18% band seen in rounds 1 and 2 and decay
+  monotonically to 8.79% and 9.57% at 24 pairs (still above 3.125% chance, but
+  more than 22 pt below `attn-2L` at every length).
+- **1-layer models all decay from a low baseline.** `attn-1L` drops from 21.48%
+  at 8 pairs to 12.30% at 16 pairs and 13.09% at 24 pairs (the +0.78 pt tick
+  from 16 to 24 is within sampling noise at n=512).
+- **Scope caveat.** Because `LengthModel` keeps the repo's learned absolute
+  positional table, this round measures length generalization under untrained
+  tail positions rather than RoPE or no-position-embedding (NoPE) setups; a
+  NoPE or relative-position control is left for a future round.
 
 ---
 
