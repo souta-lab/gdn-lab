@@ -15,7 +15,8 @@ Pre-registered defaults (fixed before the first sweep run, no re-rolls):
     600 steps, d_model 64, heads 4, 1 CPU thread per run.
   - The positional table is sized for the longest eval length
     (max_pairs=32 -> 65 positions); positions a given training length
-    never presents stay at their random init, as in round 3.
+    never presents stay at their random init, as in round 3. Pass
+    --no-pos-emb to disable the positional table (NoPE control).
   - Chance accuracy = 1/32 = 3.125%.
   - Runs may execute in parallel (--jobs); each worker still trains with
     exactly 1 torch thread and the same seed stream, so parallelism does
@@ -23,6 +24,10 @@ Pre-registered defaults (fixed before the first sweep run, no re-rolls):
 
 Usage:
     .venv/bin/python scripts/length_sweep.py --csv-out results/length_sweep.csv
+    .venv/bin/python scripts/length_sweep.py --no-pos-emb --jobs 4 \
+        --csv-out results/length_sweep_nope.csv \
+        --compare-with results/length_sweep.csv \
+        --compare-out results/length_sweep_nope_vs_abs.csv
     .venv/bin/python scripts/length_sweep.py --runs gdn-1L,attn-1L \
         --train-pairs 8 --steps 50 --csv-out /tmp/smoke.csv
 """
@@ -61,28 +66,47 @@ RUNS: dict[str, tuple[type[nn.Module], int]] = {
 }
 
 CSV_FIELDS = [
-    "model", "block", "layers", "params", "train_pairs", "train_seq_len",
+    "model", "block", "layers", "pos_emb", "params", "train_pairs", "train_seq_len",
     "eval_pairs", "eval_seq_len", "accuracy", "final_loss", "steps",
     "train_seconds", "seed", "eval_n", "eval_seed",
 ]
 
+COMPARE_CSV_FIELDS = [
+    "model", "block", "layers", "train_pairs", "train_seq_len",
+    "eval_pairs", "eval_seq_len", "abs_params", "nope_params",
+    "abs_final_loss", "nope_final_loss", "abs_accuracy", "nope_accuracy",
+    "delta_accuracy", "steps", "seed", "eval_n", "eval_seed",
+]
+
 
 class SweepModel(nn.Module):
-    """RecallModel shell with a positional table sized for MAX_PAIRS."""
+    """RecallModel shell with optional learned absolute positional table."""
 
-    def __init__(self, block: type[nn.Module], layers: int, seed: int = SEED) -> None:
+    def __init__(
+        self,
+        block: type[nn.Module],
+        layers: int,
+        seed: int = SEED,
+        use_pos_emb: bool = True,
+    ) -> None:
         super().__init__()
         cfg = RecallConfig(n_pairs=TRAIN_PAIRS[0], seed=seed)
+        self.use_pos_emb = use_pos_emb
         self.embedding = nn.Embedding(cfg.n_keys + cfg.n_values, D_MODEL)
-        self.position = nn.Parameter(
-            torch.randn(2 * MAX_PAIRS + 1, D_MODEL) * 0.02)
+        if use_pos_emb:
+            self.position: nn.Parameter | None = nn.Parameter(
+                torch.randn(2 * MAX_PAIRS + 1, D_MODEL) * 0.02)
+        else:
+            self.register_parameter("position", None)
         self.blocks = nn.Sequential(
             *(block(D_MODEL, HEADS) for _ in range(layers)))
         self.norm = nn.LayerNorm(D_MODEL)
         self.head = nn.Linear(D_MODEL, cfg.n_values)
 
     def forward(self, tokens: Tensor) -> Tensor:
-        x = self.embedding(tokens) + self.position[:tokens.shape[1]]
+        x = self.embedding(tokens)
+        if self.position is not None:
+            x = x + self.position[:tokens.shape[1]]
         return self.head(self.norm(self.blocks(x))[:, -1])
 
 
@@ -95,14 +119,19 @@ def evaluate(model: nn.Module, n_pairs: int, eval_n: int, seed: int = SEED) -> f
         return (model(tokens).argmax(-1) == target).float().mean().item()
 
 
-def run_one(job: tuple[str, int, int, list[int], int, int]) -> list[dict]:
+def run_one(job: tuple) -> list[dict]:
     """Train one (model, train_pairs) combination; return CSV rows."""
-    name, train_pairs, steps, eval_pairs, eval_n, seed = job
+    if len(job) == 6:
+        name, train_pairs, steps, eval_pairs, eval_n, seed = job
+        use_pos_emb = True
+    else:
+        name, train_pairs, steps, eval_pairs, eval_n, seed, use_pos_emb = job
     block, layers = RUNS[name]
+    pos_emb = "abs" if use_pos_emb else "none"
     torch.set_num_threads(1)
     torch.manual_seed(seed)
     torch.use_deterministic_algorithms(True)
-    model = SweepModel(block, layers, seed=seed)
+    model = SweepModel(block, layers, seed=seed, use_pos_emb=use_pos_emb)
     params = sum(p.numel() for p in model.parameters())
     cfg = RecallConfig(n_pairs=train_pairs, seed=seed)
     generator = torch.Generator().manual_seed(cfg.seed)
@@ -124,6 +153,7 @@ def run_one(job: tuple[str, int, int, list[int], int, int]) -> list[dict]:
             "model": name,
             "block": "attn" if block is CausalAttentionBlock else "gdn",
             "layers": layers,
+            "pos_emb": pos_emb,
             "params": params,
             "train_pairs": train_pairs,
             "train_seq_len": 2 * train_pairs + 1,
@@ -139,9 +169,65 @@ def run_one(job: tuple[str, int, int, list[int], int, int]) -> list[dict]:
         })
     acc_str = " ".join(
         f"p{r['eval_pairs']}={r['accuracy']:.2%}" for r in rows)
-    print(f"RESULT {name} train_pairs={train_pairs}: params={params:,} "
+    print(f"RESULT {name} pos_emb={pos_emb} train_pairs={train_pairs}: params={params:,} "
           f"loss={loss_value:.4f} {acc_str} ({elapsed:.0f}s)", flush=True)
     return rows
+
+
+def build_comparison_rows(abs_rows: list[dict], nope_rows: list[dict]) -> list[dict]:
+    """Join absolute-position and NoPE sweep rows on matching run/eval keys."""
+    def key_of(row: dict) -> tuple:
+        return (
+            row["model"],
+            row["block"],
+            int(row["layers"]),
+            int(row["train_pairs"]),
+            int(row["train_seq_len"]),
+            int(row["eval_pairs"]),
+            int(row["eval_seq_len"]),
+            int(row["steps"]),
+            int(row["seed"]),
+            int(row["eval_n"]),
+            int(row["eval_seed"]),
+        )
+
+    abs_by_key = {key_of(r): r for r in abs_rows}
+    nope_by_key = {key_of(r): r for r in nope_rows}
+    if set(abs_by_key) != set(nope_by_key):
+        missing_abs = sorted(set(nope_by_key) - set(abs_by_key))
+        missing_nope = sorted(set(abs_by_key) - set(nope_by_key))
+        raise ValueError(
+            f"comparison grid mismatch: missing_in_abs={len(missing_abs)} "
+            f"missing_in_nope={len(missing_nope)}"
+        )
+
+    compared = []
+    for key in sorted(abs_by_key, key=lambda k: (k[3], k[0], k[5])):
+        a = abs_by_key[key]
+        n = nope_by_key[key]
+        abs_acc = float(a["accuracy"])
+        nope_acc = float(n["accuracy"])
+        compared.append({
+            "model": key[0],
+            "block": key[1],
+            "layers": key[2],
+            "train_pairs": key[3],
+            "train_seq_len": key[4],
+            "eval_pairs": key[5],
+            "eval_seq_len": key[6],
+            "abs_params": int(a["params"]),
+            "nope_params": int(n["params"]),
+            "abs_final_loss": round(float(a["final_loss"]), 6),
+            "nope_final_loss": round(float(n["final_loss"]), 6),
+            "abs_accuracy": round(abs_acc, 6),
+            "nope_accuracy": round(nope_acc, 6),
+            "delta_accuracy": round(nope_acc - abs_acc, 6),
+            "steps": key[7],
+            "seed": key[8],
+            "eval_n": key[9],
+            "eval_seed": key[10],
+        })
+    return compared
 
 
 def parse_int_list(text: str) -> list[int]:
@@ -163,6 +249,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--eval-n", type=int, default=EVAL_N)
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument(
+        "--no-pos-emb", action="store_true",
+        help="disable learned absolute positional embeddings (NoPE control)")
+    parser.add_argument(
         "--jobs", type=int, default=1,
         help="parallel worker processes (each run still uses 1 torch thread)")
     parser.add_argument(
@@ -171,6 +260,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--json-out", type=Path, default=None,
         help="optional path for a JSON sidecar with the full sweep config")
+    parser.add_argument(
+        "--compare-with", type=Path, default=None,
+        help="optional baseline CSV (absolute pos emb) to join into a comparison CSV")
+    parser.add_argument(
+        "--compare-out", type=Path, default=None,
+        help="output path for the side-by-side abs vs NoPE comparison CSV")
     args = parser.parse_args(argv)
 
     names = list(RUNS) if args.runs == "all" else [
@@ -187,13 +282,19 @@ def main(argv: list[str] | None = None) -> None:
     for p in args.train_pairs + args.eval_pairs:
         if not 1 <= p <= MAX_PAIRS:
             parser.error(f"n_pairs must be within 1..{MAX_PAIRS}, got {p}")
+    if (args.compare_with is None) != (args.compare_out is None):
+        parser.error("--compare-with and --compare-out must be provided together")
+    if args.compare_with is not None and not args.no_pos_emb:
+        parser.error("--compare-with requires --no-pos-emb")
 
-    jobs = [(name, tp, args.steps, args.eval_pairs, args.eval_n, args.seed)
+    use_pos_emb = not args.no_pos_emb
+    pos_emb = "abs" if use_pos_emb else "none"
+    jobs = [(name, tp, args.steps, args.eval_pairs, args.eval_n, args.seed, use_pos_emb)
             for tp in args.train_pairs for name in names]
     if args.jobs > 1:
         # Longest runs first so stragglers do not stretch parallel wall time.
         jobs.sort(key=lambda j: (-j[1], -RUNS[j[0]][1], j[0]))
-    print(f"length_sweep: train_pairs={args.train_pairs} "
+    print(f"length_sweep: pos_emb={pos_emb} train_pairs={args.train_pairs} "
           f"eval_pairs={args.eval_pairs} eval_n={args.eval_n} seed={args.seed} "
           f"steps={args.steps} lr={LR} d={D_MODEL} h={HEADS} "
           f"max_pairs={MAX_PAIRS} jobs={args.jobs} runs={len(jobs)}",
@@ -214,9 +315,22 @@ def main(argv: list[str] | None = None) -> None:
         writer.writerows(rows)
     print(f"wrote {len(rows)} rows to {args.csv_out}", flush=True)
 
+    if args.compare_with is not None and args.compare_out is not None:
+        with args.compare_with.open(newline="") as f:
+            abs_rows = list(csv.DictReader(f))
+        compared = build_comparison_rows(abs_rows, rows)
+        args.compare_out.parent.mkdir(parents=True, exist_ok=True)
+        with args.compare_out.open("w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=COMPARE_CSV_FIELDS)
+            writer.writeheader()
+            writer.writerows(compared)
+        print(f"wrote {len(compared)} comparison rows to {args.compare_out}", flush=True)
+
     if args.json_out is not None:
         payload = {
             "config": {
+                "pos_emb": pos_emb,
+                "use_pos_emb": use_pos_emb,
                 "train_pairs": args.train_pairs,
                 "eval_pairs": args.eval_pairs,
                 "eval_n": args.eval_n,
