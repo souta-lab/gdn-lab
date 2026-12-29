@@ -108,9 +108,11 @@ scripts/
   round3.py         # round-3 length generalization (train 8 pairs, eval 8..24 pairs)
   length_sweep.py   # full train x eval sequence-length sweep CLI (CSV + JSON output)
 results/
-  round3.json       # machine-readable round-3 measurements and provenance
-  length_sweep.csv  # flat CSV dataset (72 rows: 3 train lengths x 4 models x 6 eval lengths)
-  length_sweep.json # JSON sidecar with full sweep config and rows
+  round3.json                 # machine-readable round-3 measurements and provenance
+  length_sweep.csv            # flat CSV dataset (72 rows: 3 train lengths x 4 models x 6 eval lengths)
+  length_sweep.json           # JSON sidecar with full sweep config and rows
+  length_sweep_nope.csv       # NoPE (--no-pos-emb) control sweep CSV (72 rows, same grid)
+  length_sweep_nope_vs_abs.csv # paired NoPE vs absolute-position comparison CSV (72 rows)
 tests/
   test_gdn.py          # invariants, form equivalence, gradients, gates, data sanity
   test_length_sweep.py # CLI parsing, grid validation, deterministic CSV/JSON output
@@ -397,6 +399,62 @@ an absolute-position baseline:
   `p>=8` (14.84% at `p=16`, 9.57% at `p=32`), while `gdn-2L` trails `attn-1L`
   but edges past `attn-2L` at `p=24` and `p=32` (8.01% / 8.79% vs 6.84% /
   5.08%).
+
+### NoPE control sweep (`--no-pos-emb`) and comparison vs absolute positions
+
+To test how much of the length-generalization drop comes from untrained
+absolute positional embeddings in the tail, the same 72-row grid (`seed=0`,
+600 steps, 512 eval examples per length, base commit `f0bc7d0`) was run with
+`--no-pos-emb` (`results/length_sweep_nope.csv`) and paired against
+`results/length_sweep.csv` (`results/length_sweep_nope_vs_abs.csv`).
+
+| Train pairs | Model | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 (9 tok) | `gdn-1L` | 1.6179 | 25.39% | 16.21% | 11.72% | 9.18% | 8.40% | 6.64% |
+| 4 (9 tok) | `attn-1L` | 1.6962 | 26.56% | 18.95% | 16.02% | 13.09% | 13.48% | 7.62% |
+| 4 (9 tok) | `gdn-2L` | 1.6544 | 25.39% | 14.84% | 11.72% | 10.16% | 8.20% | 6.45% |
+| 4 (9 tok) | `attn-2L` | 0.4381 | **84.77%** | **58.79%** | **44.34%** | **29.10%** | **21.88%** | **19.14%** |
+| 8 (17 tok) | `gdn-1L` | 2.8530 | 29.10% | 18.16% | 15.04% | 9.38% | 8.59% | 7.62% |
+| 8 (17 tok) | `attn-1L` | 2.5612 | 27.73% | 19.34% | 13.28% | 12.89% | 11.13% | 8.01% |
+| 8 (17 tok) | `gdn-2L` | 2.6508 | 27.73% | 16.99% | 10.55% | 10.74% | 7.81% | 5.27% |
+| 8 (17 tok) | `attn-2L` | 1.4964 | **83.01%** | **55.47%** | **41.60%** | **30.08%** | **21.09%** | **16.41%** |
+| 16 (33 tok) | `gdn-1L` | 3.4202 | 10.55% | 10.35% | 6.84% | 7.03% | 6.84% | 6.45% |
+| 16 (33 tok) | `attn-1L` | 3.0338 | 26.17% | **16.60%** | **14.26%** | **12.30%** | **9.18%** | **9.38%** |
+| 16 (33 tok) | `gdn-2L` | 3.3940 | 9.57% | 12.30% | 9.96% | 8.01% | 5.66% | 6.45% |
+| 16 (33 tok) | `attn-2L` | 3.0603 | **27.73%** | **16.60%** | 9.96% | 9.96% | 8.59% | 7.42% |
+
+#### Delta vs absolute positional embeddings (NoPE − Abs, percentage points)
+
+| Train pairs | Model | Δp=4 | Δp=8 | Δp=12 | Δp=16 | Δp=24 | Δp=32 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | `gdn-1L` | -3.12 | +1.56 | +0.98 | -1.37 | +1.56 | +0.00 |
+| 4 | `attn-1L` | -0.39 | -0.78 | -0.78 | +1.17 | +1.56 | +0.00 |
+| 4 | `gdn-2L` | -2.54 | -0.59 | +2.73 | +0.39 | +0.98 | +0.59 |
+| 4 | `attn-2L` | -15.04 | +12.30 | +11.13 | +8.40 | +4.88 | +2.93 |
+| 8 | `gdn-1L` | +0.00 | -1.56 | +2.73 | -1.17 | +0.98 | +0.39 |
+| 8 | `attn-1L` | -1.37 | -3.32 | -3.71 | -0.39 | -0.98 | +0.39 |
+| 8 | `gdn-2L` | -0.39 | +0.00 | -2.54 | -0.20 | +0.59 | -2.54 |
+| 8 | `attn-2L` | +12.70 | +2.93 | +8.20 | +6.64 | +5.66 | +2.15 |
+| 16 | `gdn-1L` | -12.11 | -5.08 | -4.69 | -1.56 | -0.59 | -0.20 |
+| 16 | `attn-1L` | -2.93 | -2.93 | -0.59 | -2.54 | -1.17 | -0.20 |
+| 16 | `gdn-2L` | -2.93 | -0.59 | -0.39 | +1.17 | -2.34 | -2.34 |
+| 16 | `attn-2L` | -3.32 | +1.76 | -0.78 | -0.98 | +1.76 | +2.34 |
+
+- **2-layer attention benefits strongly from NoPE on length extrapolation.**
+  At `train_pairs=4`, NoPE converges slightly slower in-distribution at 600
+  steps (`p=4`: 84.77% vs 99.80%, −15.04 pt) yet outperforms absolute
+  positions at every longer eval length (+12.30 pt at `p=8`, +11.13 pt at
+  `p=12`, +8.40 pt at `p=16`, +4.88 pt at `p=24`, +2.93 pt at `p=32`). At
+  `train_pairs=8`, NoPE beats absolute positions at all six eval lengths
+  (+2.15 to +12.70 pt). This confirms that untrained tail positional embeddings
+  were a substantial drag on `attn-2L` extrapolation in Round 3 and the
+  baseline sweep.
+- **GDN's plateau is unchanged by removing positional embeddings.** Both
+  `gdn-1L` and `gdn-2L` at `train_pairs=4` and `8` stay within ~±3 pt of their
+  absolute-position baselines (consistent with sampling noise at `n=512`), and
+  still trail `attn-2L` at every length. At `train_pairs=16`, all four models
+  remain in the low-accuracy regime at 600 steps (loss > 3.0), with `gdn-1L`
+  dropping further at short eval lengths (−12.11 pt at `p=4`).
 
 ---
 
