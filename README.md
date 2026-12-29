@@ -508,6 +508,26 @@ eval generator seeds unchanged), extending its aggregate to n=5
   again weak (final loss 0.0518), confirming that the 2-layer variance,
   not a mean advantage, is the robust feature at this scale.
 
+### Round 3 follow-up 3: conv4 1L extended to 5 seeds (seeds 0-4)
+
+The 1-layer conv4 model was additionally run with training/init seeds 3
+and 4 under the identical protocol (`scripts/round3.py --seed {3,4}`;
+eval generator seeds unchanged), extending its aggregate to n=5
+(SE = sample SD / √5). Both conv4 models are now at n=5.
+
+| Model | n | Final train loss | p=8 | p=12 | p=16 | p=24 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gdn-conv4-1L` | 5 | 0.0227 ± 0.0085 | **98.83% ± 0.32** | **92.85% ± 1.26** | **84.30% ± 1.90** | **66.60% ± 2.04** |
+
+- With both models at n=5 the 1L/2L comparison is symmetric, and the
+  picture does not change: the 1L mean at 24 pairs (66.60%) is within
+  SE of the 2L mean (67.42%), and the two overlap at every length.
+  The 1L error bars are tighter than the 2L ones at every length
+  (p=24 SE ±2.04 pt vs ±4.85 pt), reinforcing that the second layer
+  buys variance, not accuracy, at this scale. Seed 3's 1L run has the
+  weakest final loss (0.0560) yet a mid-pack p=24 accuracy (66.02%),
+  so final train loss alone does not order the length generalization.
+
 ---
 
 ## 📈 Sequence-length sweep CLI and CSV dataset
