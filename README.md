@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/python-%3E%3D3.10-blue" alt="Python >= 3.10">
   <img src="https://img.shields.io/badge/pytorch-CPU-orange" alt="PyTorch CPU">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
-  <img src="https://img.shields.io/badge/tests-32%20passed-brightgreen" alt="32 tests passed">
+  <img src="https://img.shields.io/badge/tests-36%20passed-brightgreen" alt="36 tests passed">
 </p>
 
 ---
@@ -29,6 +29,7 @@
 - [Quick start](#-quick-start)
 - [Chunkwise WY parallel form and CPU benchmark](#-chunkwise-wy-parallel-form-and-cpu-benchmark)
 - [Experiment: GDN vs attention on associative recall](#-experiment-gdn-vs-attention-on-associative-recall)
+- [Short-conv probe: do the paper's q/k/v convolutions help?](#-short-conv-probe-do-the-papers-qkv-convolutions-help)
 - [Round 2: hypothesis sweep for the generalization gap](#-round-2-hypothesis-sweep-for-the-generalization-gap)
 - [Round 3: sequence-length generalization](#-round-3-sequence-length-generalization)
 - [Sequence-length sweep CLI and CSV dataset](#-sequence-length-sweep-cli-and-csv-dataset)
@@ -106,8 +107,8 @@ and all backward gradients across divisible and non-divisible sequence lengths.
 | Gating: data-dependent decay $\alpha_t$ and write strength $\beta_t$ | sigmoid projections per head in `GatedDeltaNetBlock` |
 | L2-normalized $q, k$; $q$ scaled by $1/\sqrt{d_k}$ | in the block / recurrent function respectively |
 | Gated output (sigmoid gate on the mixer output) | `output_gate` in `GatedDeltaNetBlock` |
-| Chunkwise parallel form (WY representation) | `gated_delta_chunkwise` in `src/gdn_lab/gdn.py` (optional `chunk_size` on `GatedDeltaNetBlock`) |
-| Short depthwise convolutions on $q, k, v$ | ❌ not implemented (noted as a limitation) |
+| Chunkwise parallel form (WY representation) | ✅ `gated_delta_chunkwise` in `src/gdn_lab/gdn.py` (optional `chunk_size` on `GatedDeltaNetBlock`) |
+| Short depthwise convolutions on $q, k, v$ | ✅ optional: `GatedDeltaNetBlock(..., conv_kernel_size=4)` (depthwise causal conv + SiLU on each projection, off by default) |
 | Fused Triton kernels | ❌ out of scope |
 
 State-update invariants are pinned down by tests: with $\beta=0$ the state is
@@ -126,6 +127,7 @@ src/gdn_lab/
 scripts/
   bench_chunkwise.py # CPU latency & accuracy benchmark: recurrent vs chunkwise WY
   train_recall.py    # trains both models on identical streams, prints a table
+  conv_probe.py      # GDN with vs without short depthwise convs on q/k/v (MQAR-lite)
   overfit_probe.py   # can GDN memorize a fixed 256-example set? (yes, see below)
   round2.py          # round-2 hypothesis sweep (gate init / LR / state size / length)
   round3.py          # round-3 length generalization (train 8 pairs, eval 8..24 pairs)
@@ -150,7 +152,7 @@ tests/
 python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 
-.venv/bin/python -m pytest -q          # 32 passed
+.venv/bin/python -m pytest -q          # 36 passed
 .venv/bin/python scripts/bench_chunkwise.py
 .venv/bin/python scripts/train_recall.py
 ```
@@ -250,6 +252,41 @@ single layer** at this budget.
 - These are tiny-config results (d_model 64, head_dim 16, one seed). The
   paper's models (short convolutions, larger state, tuned schedules) are
   a different regime; nothing here contradicts them.
+
+---
+
+## 🌀 Short-conv probe: do the paper's q/k/v convolutions help?
+
+The GDN paper applies short depthwise convolutions to the q, k and v
+projections; this reference originally shipped without them (round 2 listed
+them as an untested candidate). They are now available as an opt-in:
+`GatedDeltaNetBlock(d_model, heads, conv_kernel_size=4)` adds a causal
+depthwise conv (kernel width 4, one filter per channel) plus SiLU on each
+of the q, k and v projection outputs, before the head split and, for q/k,
+before L2 normalization. `conv_kernel_size=0` (the default) reproduces the
+plain block exactly; unit tests pin the manual depthwise computation,
+causality (future tokens cannot change earlier outputs), and gradient
+flow through the conv weights.
+
+`scripts/conv_probe.py` reruns the round-1 protocol (1 layer, 400 steps,
+seed 0, same held-out batch of 512) with and without the convolutions:
+
+```bash
+.venv/bin/python scripts/conv_probe.py
+```
+
+| Model | Params | Final train loss | Held-out accuracy |
+| --- | ---: | ---: | ---: |
+| GDN (no conv) | 62,056 | 2.7148 | 16.60% |
+| GDN (conv4) | 63,016 | 2.6181 | **22.46%** |
+
+The no-conv row reproduces the round-1 headline exactly, so the comparison
+is apples-to-apples. The convolutions cost only 960 extra parameters
+(+1.5%) and buy +5.86 pt held-out accuracy at this budget — the first
+round-2 candidate that moves the needle at all — but 22.46% is still far
+from solving 8-pair recall, so the plateau reading stands: short convs
+help the learned addressing, they do not replace whatever the second
+attention layer provides. One seed, one small configuration, as usual.
 
 ---
 
@@ -525,8 +562,10 @@ absolute positional embeddings in the tail, the same 72-row grid (`seed=0`,
 - **Reference implementation.** Both `gated_delta_recurrent` and
   `gated_delta_chunkwise` are plain PyTorch references: fine for study,
   verification, and CPU prototyping, not fused kernels.
-- **No fused kernels, no short convolutions**, scalar (not per-channel) decay;
-  for per-channel gating see Kimi Linear's KDA.
+- **No fused kernels**; short depthwise convolutions on q/k/v are available as
+  an option (`conv_kernel_size > 0`) but are off by default, so all headline
+  numbers above are without them. Scalar (not per-channel) decay; for
+  per-channel gating see Kimi Linear's KDA.
 - **One seed, one small configuration** for the experiment; treat the numbers
   as a reproducible smoke comparison, not a benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not

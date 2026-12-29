@@ -203,6 +203,52 @@ def test_module_gates():
         assert ((logits.sigmoid() > 0) & (logits.sigmoid() < 1)).all()
 
 
+def test_short_conv_disabled_by_default():
+    block = gdn.GatedDeltaNetBlock(16, 4)
+    assert block.conv_kernel_size == 0
+    assert not any("conv" in name for name, _ in block.named_parameters())
+    plain = gdn.GatedDeltaNetBlock(16, 4)
+    plain.load_state_dict(block.state_dict())
+    x = torch.randn(2, 7, 16)
+    torch.testing.assert_close(block(x), plain(x))
+
+
+def test_short_conv_matches_manual_depthwise():
+    torch.manual_seed(3)
+    block = gdn.GatedDeltaNetBlock(8, 2, conv_kernel_size=3).double()
+    y = torch.randn(2, 5, 8, dtype=torch.float64)
+    actual = block._apply_short_conv(block.q_conv, y)
+    weight = block.q_conv.weight.detach()[:, 0, :]  # (D, W)
+    bias = block.q_conv.bias.detach()
+    padded = torch.nn.functional.pad(y, (0, 0, 2, 0))
+    manual = torch.stack([
+        sum(weight[:, w] * padded[:, t + w, :] for w in range(3)) + bias
+        for t in range(5)], dim=1)
+    torch.testing.assert_close(actual, torch.nn.functional.silu(manual),
+                                 atol=1e-12, rtol=1e-12)
+
+
+def test_short_conv_is_causal_and_flows_gradients():
+    block = gdn.GatedDeltaNetBlock(16, 4, conv_kernel_size=4)
+    x = torch.randn(2, 7, 16)
+    altered = x.clone()
+    altered[:, 4:] = torch.randn_like(altered[:, 4:])
+    torch.testing.assert_close(block(x)[:, :4], block(altered)[:, :4])
+    out = block(x)
+    assert out.shape == (2, 7, 16)
+    out.square().mean().backward()
+    for name, param in block.named_parameters():
+        assert param.grad is not None, name
+        assert torch.isfinite(param.grad).all(), name
+
+
+def test_short_conv_kernel_validation():
+    with pytest.raises(ValueError):
+        gdn.GatedDeltaNetBlock(16, 4, conv_kernel_size=-1)
+    one = gdn.GatedDeltaNetBlock(16, 4, conv_kernel_size=1)
+    assert one(torch.randn(1, 3, 16)).shape == (1, 3, 16)
+
+
 def test_recall_data():
     cfg = RecallConfig()
     tokens, target = make_batch(128, cfg, torch.Generator().manual_seed(cfg.seed))
