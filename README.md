@@ -138,6 +138,7 @@ results/
   round3_conv4.json           # round-3 follow-up: conv4 GDN rows + deltas vs plain GDN
   length_sweep.csv            # flat CSV dataset (72 rows: 3 train lengths x 4 models x 6 eval lengths)
   length_sweep.json           # JSON sidecar with full sweep config and rows
+  length_sweep_conv4.csv      # conv4 GDN variants sweep CSV (36 rows: 3 train lengths x 2 models x 6 eval lengths)
   length_sweep_nope.csv       # NoPE (--no-pos-emb) control sweep CSV (72 rows, same grid)
   length_sweep_nope_vs_abs.csv # paired NoPE vs absolute-position comparison CSV (72 rows)
 tests/
@@ -690,6 +691,49 @@ absolute positional embeddings in the tail, the same 72-row grid (`seed=0`,
   still trail `attn-2L` at every length. At `train_pairs=16`, all four models
   remain in the low-accuracy regime at 600 steps (loss > 3.0), with `gdn-1L`
   dropping further at short eval lengths (−12.11 pt at `p=4`).
+
+### Conv4 variants (`gdn-conv4-1L` / `gdn-conv4-2L`)
+
+Round 3 showed the short depthwise convolution (`conv_kernel_size=4` on
+q/k/v) lifting GDN at a fixed train length. The same two variants are now
+part of this sweep's `RUNS` (so they are included in `--runs all`, which
+raises the default sweep from 12 to 18 runs) and were run on the identical
+grid as the plain models above (`seed=0`, 600 steps, 512 eval examples per
+length; `results/length_sweep_conv4.csv`, 36 rows, with the per-model
+`conv_kernel_size` recorded in the JSON sidecar). Note the training streams
+differ from the plain runs (model initialization differs), so only the eval
+data is paired between the conv4 and plain rows.
+
+| Train pairs | Model | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 (9 tok) | `gdn-conv4-1L` | 0.0244 | 100.00% | 87.70% | 72.07% | 60.74% | 43.36% | 33.40% |
+| 4 (9 tok) | `gdn-conv4-2L` | 0.0038 | 100.00% | 91.41% | 79.49% | 66.99% | 46.09% | 32.81% |
+| 8 (17 tok) | `gdn-conv4-1L` | 0.1003 | 99.22% | 96.29% | 86.72% | 74.22% | 53.71% | 41.21% |
+| 8 (17 tok) | `gdn-conv4-2L` | 0.2124 | 99.80% | 98.05% | 86.91% | 74.22% | 56.25% | 47.85% |
+| 16 (33 tok) | `gdn-conv4-1L` | 0.2528 | 100.00% | 99.80% | 97.66% | 92.77% | 74.22% | 60.55% |
+| 16 (33 tok) | `gdn-conv4-2L` | 0.7066 | 99.61% | 94.73% | 89.26% | 81.45% | 65.43% | 58.79% |
+
+#### Delta vs plain GDN (conv4 − plain, percentage points)
+
+| Train pairs | Model | Δp=4 | Δp=8 | Δp=12 | Δp=16 | Δp=24 | Δp=32 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | `gdn-conv4-1L` | +71.48 | +73.05 | +61.33 | +50.20 | +36.52 | +26.76 |
+| 4 | `gdn-conv4-2L` | +72.07 | +75.98 | +70.51 | +57.23 | +38.87 | +26.95 |
+| 8 | `gdn-conv4-1L` | +70.12 | +76.56 | +74.41 | +63.67 | +46.09 | +33.98 |
+| 8 | `gdn-conv4-2L` | +71.68 | +81.05 | +73.83 | +63.28 | +49.02 | +40.04 |
+| 16 | `gdn-conv4-1L` | +77.34 | +84.38 | +86.13 | +84.18 | +66.80 | +53.91 |
+| 16 | `gdn-conv4-2L` | +87.11 | +81.84 | +78.91 | +74.61 | +57.42 | +50.00 |
+
+- **Conv4 beats plain GDN in all 36 cells** (+26.76 to +87.11 pt). The gap
+  is largest at `train_pairs=16`, where plain GDN stays in the unconverged
+  regime at 600 steps (final loss ≈ 3.29–3.36) while conv4 reaches loss
+  0.25–0.71 and 58.79–60.55% even at `p=32` — the conv advantage grows with
+  train length rather than shrinking.
+- **The conv effect is already present at the shortest training**
+  (`train_pairs=4`): +26.76 pt or more at every eval length, so it is not an
+  artifact of longer training streams.
+- Parameter cost is minimal: 66,088 (`gdn-conv4-1L`, +960 vs plain 1L) and
+  121,712 (`gdn-conv4-2L`, +1,920 vs plain 2L).
 
 ---
 
