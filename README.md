@@ -490,6 +490,24 @@ aggregate in `results/round3_conv4.json`). Mean ± SE over the three seeds
   second layer buys no robust gain; the variance is in the 2-layer runs
   (SE up to ±8.43 pt at 24 pairs, vs ±3.62 pt for 1 layer).
 
+### Round 3 follow-up 2: conv4 2L extended to 5 seeds (seeds 0-4)
+
+The 2-layer conv4 model was additionally run with training/init seeds 3
+and 4 under the identical protocol (`scripts/round3.py --seed {3,4}`;
+eval generator seeds unchanged), extending its aggregate to n=5
+(SE = sample SD / √5). The 1-layer aggregate above stays at n=3.
+
+| Model | n | Final train loss | p=8 | p=12 | p=16 | p=24 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gdn-conv4-2L` | 5 | 0.0236 ± 0.0102 | **98.91% ± 0.73** | **91.88% ± 3.01** | **84.18% ± 3.65** | **67.42% ± 4.85** |
+
+- The extra seeds tighten the 2L error bars (p=24 SE ±8.43 pt at n=3
+  → ±4.85 pt at n=5) but do not change the picture: the 2L mean at
+  24 pairs (67.42%) is essentially identical to the 1L n=3 mean
+  (67.32%), and the two overlap at every length. Seed 4's 2L run is
+  again weak (final loss 0.0518), confirming that the 2-layer variance,
+  not a mean advantage, is the robust feature at this scale.
+
 ---
 
 ## 📈 Sequence-length sweep CLI and CSV dataset

@@ -8,7 +8,8 @@
     "deterministic_algorithms": true,
     "execution": "2 runs executed independently with --runs <name> and torch.set_num_threads(1), in parallel processes",
     "comparison_source": "results/round3.json (plain GDN rows, base_commit 0460746, same protocol)",
-    "multi_seed_followup": "q-hobby-repos-0252: seeds 1 and 2 run 2026-12-29 with the identical protocol via scripts/round3.py --seed {1,2} (training/init seed only; eval generator seeds unchanged at 1000 + n_pairs). Aggregate is mean +/- SE over seeds {0,1,2} (SE = sample SD / sqrt(3))."
+    "multi_seed_followup": "q-hobby-repos-0252: seeds 1 and 2 run 2026-12-29 with the identical protocol via scripts/round3.py --seed {1,2} (training/init seed only; eval generator seeds unchanged at 1000 + n_pairs). Aggregate is mean +/- SE over seeds {0,1,2} (SE = sample SD / sqrt(3)).",
+    "multi_seed_followup_2l_n5": "q-hobby-repos-0253: gdn-conv4-2L seeds 3 and 4 run 2026-12-29 with the identical protocol via scripts/round3.py --seed {3,4} (training/init seed only; eval generator seeds unchanged at 1000 + n_pairs). The 2L aggregate is mean +/- SE over seeds {0,1,2,3,4} (SE = sample SD / sqrt(5)). The 1L aggregate remains n=3 over seeds {0,1,2}."
   },
   "config": {
     "train_pairs": 8,
@@ -92,7 +93,9 @@
   "seeds": [
     0,
     1,
-    2
+    2,
+    3,
+    4
   ],
   "per_seed_runs": {
     "1": [
@@ -162,6 +165,42 @@
           "24": 0.515625
         }
       }
+    ],
+    "3": [
+      {
+        "name": "gdn-conv4-2L",
+        "block": "gdn",
+        "conv_kernel_size": 4,
+        "params": 120688,
+        "layers": 2,
+        "steps": 1200,
+        "loss": 0.010073683224618435,
+        "seconds": 314.99510932500016,
+        "accs": {
+          "8": 0.99609375,
+          "12": 0.951171875,
+          "16": 0.853515625,
+          "24": 0.70703125
+        }
+      }
+    ],
+    "4": [
+      {
+        "name": "gdn-conv4-2L",
+        "block": "gdn",
+        "conv_kernel_size": 4,
+        "params": 120688,
+        "layers": 2,
+        "steps": 1200,
+        "loss": 0.051836732774972916,
+        "seconds": 309.61600753200037,
+        "accs": {
+          "8": 0.98828125,
+          "12": 0.875,
+          "16": 0.78515625,
+          "24": 0.6171875
+        }
+      }
     ]
   },
   "aggregate": {
@@ -217,49 +256,59 @@
     "gdn-conv4-2L": {
       "accs": {
         "8": {
-          "mean": 0.9869791666666666,
-          "se": 0.013020833333333334,
+          "mean": 0.9890625,
+          "se": 0.007349565516494835,
           "values": [
             1.0,
             1.0,
-            0.9609375
+            0.9609375,
+            0.99609375,
+            0.98828125
           ]
         },
         "12": {
-          "mean": 0.9225260416666666,
-          "se": 0.050130208333333336,
+          "mean": 0.91875,
+          "se": 0.03007178301646017,
           "values": [
             0.97265625,
             0.97265625,
-            0.822265625
+            0.822265625,
+            0.951171875,
+            0.875
           ]
         },
         "16": {
-          "mean": 0.8567708333333334,
-          "se": 0.061374274921817365,
+          "mean": 0.841796875,
+          "se": 0.03648215832398848,
           "values": [
             0.9375,
             0.896484375,
-            0.736328125
+            0.736328125,
+            0.853515625,
+            0.78515625
           ]
         },
         "24": {
-          "mean": 0.6822916666666666,
-          "se": 0.084251432633663,
+          "mean": 0.67421875,
+          "se": 0.04853584396519815,
           "values": [
             0.787109375,
             0.744140625,
-            0.515625
+            0.515625,
+            0.70703125,
+            0.6171875
           ]
         }
       },
       "loss": {
-        "mean": 0.01874867167013387,
-        "se": 0.012985114566114113,
+        "mean": 0.023631286201998593,
+        "se": 0.010155182890140776,
         "values": [
           0.002673415234312415,
           0.009121951647102833,
-          0.04445064812898636
+          0.04445064812898636,
+          0.010073683224618435,
+          0.051836732774972916
         ]
       }
     }
