@@ -17,6 +17,8 @@ Pre-registered design (fixed before any run, no re-rolls):
 Usage:
     .venv/bin/python scripts/round3.py
     .venv/bin/python scripts/round3.py --runs attn-2L --json-out results/attn-2L.json
+    .venv/bin/python scripts/round3.py --no-pos-emb --runs gdn-conv4-1L \
+        --json-out results/round3_conv4_nope.json
 """
 import argparse
 from functools import partial
@@ -63,19 +65,30 @@ CONV_KERNEL: dict[str, int] = {"gdn-conv4-1L": 4, "gdn-conv4-2L": 4}
 class LengthModel(nn.Module):
     """RecallModel shell with a positional table sized for MAX_PAIRS."""
 
-    def __init__(self, block: Callable[..., nn.Module], layers: int) -> None:
+    def __init__(
+        self,
+        block: Callable[..., nn.Module],
+        layers: int,
+        use_pos_emb: bool = True,
+    ) -> None:
         super().__init__()
         cfg = RecallConfig(n_pairs=TRAIN_PAIRS, seed=SEED)
+        self.use_pos_emb = use_pos_emb
         self.embedding = nn.Embedding(cfg.n_keys + cfg.n_values, D_MODEL)
-        self.position = nn.Parameter(
-            torch.randn(2 * MAX_PAIRS + 1, D_MODEL) * 0.02)
+        if use_pos_emb:
+            self.position: nn.Parameter | None = nn.Parameter(
+                torch.randn(2 * MAX_PAIRS + 1, D_MODEL) * 0.02)
+        else:
+            self.register_parameter("position", None)
         self.blocks = nn.Sequential(
             *(block(D_MODEL, HEADS) for _ in range(layers)))
         self.norm = nn.LayerNorm(D_MODEL)
         self.head = nn.Linear(D_MODEL, cfg.n_values)
 
     def forward(self, tokens: Tensor) -> Tensor:
-        x = self.embedding(tokens) + self.position[:tokens.shape[1]]
+        x = self.embedding(tokens)
+        if self.position is not None:
+            x = x + self.position[:tokens.shape[1]]
         return self.head(self.norm(self.blocks(x))[:, -1])
 
 
@@ -88,10 +101,11 @@ def evaluate(model: nn.Module, n_pairs: int) -> float:
         return (model(tokens).argmax(-1) == target).float().mean().item()
 
 
-def run_one(name: str, block: Callable[..., nn.Module], layers: int) -> dict:
+def run_one(name: str, block: Callable[..., nn.Module], layers: int,
+            use_pos_emb: bool = True) -> dict:
     torch.manual_seed(SEED)
     torch.use_deterministic_algorithms(True)
-    model = LengthModel(block, layers)
+    model = LengthModel(block, layers, use_pos_emb=use_pos_emb)
     params = sum(p.numel() for p in model.parameters())
     cfg = RecallConfig(n_pairs=TRAIN_PAIRS, seed=SEED)
     generator = torch.Generator().manual_seed(cfg.seed)
@@ -111,6 +125,7 @@ def run_one(name: str, block: Callable[..., nn.Module], layers: int) -> dict:
     result = dict(
         name=name,
         block="attn" if block is CausalAttentionBlock else "gdn",
+        pos_emb="abs" if use_pos_emb else "none",
         conv_kernel_size=CONV_KERNEL.get(name, 0),
         params=params,
         layers=layers,
@@ -120,7 +135,8 @@ def run_one(name: str, block: Callable[..., nn.Module], layers: int) -> dict:
         accs=accs,
     )
     acc_str = " ".join(f"p{p}={accs[str(p)]:.2%}" for p in EVAL_PAIRS)
-    print(f"RESULT {name}: params={params:,} L={layers} steps={STEPS} "
+    print(f"RESULT {name}: pos_emb={result['pos_emb']} params={params:,} "
+          f"L={layers} steps={STEPS} "
           f"loss={loss_value:.4f} {acc_str} ({elapsed:.0f}s)", flush=True)
     return result
 
@@ -139,6 +155,12 @@ def main() -> None:
         help="optional path to write structured JSON results",
     )
     parser.add_argument(
+        "--no-pos-emb",
+        action="store_true",
+        help="disable learned absolute positional embeddings (NoPE control, "
+             "same option as scripts/length_sweep.py)",
+    )
+    parser.add_argument(
         "--seed",
         type=int,
         default=0,
@@ -154,17 +176,21 @@ def main() -> None:
     if unknown:
         parser.error(f"unknown run(s): {', '.join(unknown)}")
 
-    print(f"round3: train_pairs={TRAIN_PAIRS} eval_pairs={EVAL_PAIRS} "
+    use_pos_emb = not args.no_pos_emb
+    print(f"round3: pos_emb={'abs' if use_pos_emb else 'none'} "
+          f"train_pairs={TRAIN_PAIRS} eval_pairs={EVAL_PAIRS} "
           f"eval_n={EVAL_N} seed={SEED} steps={STEPS} lr={LR} "
           f"d={D_MODEL} h={HEADS} max_pairs={MAX_PAIRS}", flush=True)
     results = []
     for name in names:
         block, layers = RUNS[name]
-        results.append(run_one(name, block, layers))
+        results.append(run_one(name, block, layers, use_pos_emb=use_pos_emb))
 
     if args.json_out is not None:
         payload = {
             "config": {
+                "pos_emb": "abs" if use_pos_emb else "none",
+                "use_pos_emb": use_pos_emb,
                 "train_pairs": TRAIN_PAIRS,
                 "eval_pairs": EVAL_PAIRS,
                 "eval_n": EVAL_N,
