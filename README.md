@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/python-%3E%3D3.10-blue" alt="Python >= 3.10">
   <img src="https://img.shields.io/badge/pytorch-CPU-orange" alt="PyTorch CPU">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
-  <img src="https://img.shields.io/badge/tests-15%20passed%2C%201%20skipped-brightgreen" alt="15 tests passed, 1 skipped">
+  <img src="https://img.shields.io/badge/tests-32%20passed-brightgreen" alt="32 tests passed">
 </p>
 
 ---
@@ -27,6 +27,7 @@
 - [How this maps to the paper](#-how-this-maps-to-the-paper)
 - [Layout](#-layout)
 - [Quick start](#-quick-start)
+- [Chunkwise WY parallel form and CPU benchmark](#-chunkwise-wy-parallel-form-and-cpu-benchmark)
 - [Experiment: GDN vs attention on associative recall](#-experiment-gdn-vs-attention-on-associative-recall)
 - [Round 2: hypothesis sweep for the generalization gap](#-round-2-hypothesis-sweep-for-the-generalization-gap)
 - [Round 3: sequence-length generalization](#-round-3-sequence-length-generalization)
@@ -52,8 +53,9 @@ $S \in \mathbb{R}^{d_k \times d_v}$ that acts as an associative memory:
 The result is a sequence mixer with $O(T)$ time and fixed-size state, which in
 hybrid models (Qwen3-Next, Kimi Linear) replaces most full-attention layers.
 
-This repo implements the recurrence in its naive sequential form, on purpose:
-every step is a few lines of plain PyTorch that you can diff against the equations.
+This repo implements both the naive sequential recurrence and the chunkwise
+parallel WY form in plain PyTorch, so every line can be diffed directly against
+the paper's equations and checked for exact numerical equivalence.
 
 ---
 
@@ -74,6 +76,26 @@ $$S_t = \alpha_t \, S_{t-1} \left( I - \beta_t \, k_t k_t^{\top} \right) + \beta
 
 and a unit test proves the two forms agree to $< 10^{-10}$ in float64.
 
+### Chunkwise parallel (WY) form
+
+Over a chunk of $C$ tokens with cumulative decay $\gamma_i = \prod_{r=0}^{i} \alpha_r$
+and $\gamma_{i,j} = \prod_{r=j+1}^{i} \alpha_r$ ($i \ge j$), defining
+$u_i = \beta_i (v_i - \alpha_i S_{i-1}^{\top} k_i)$ turns the intra-chunk
+dependence into a unit lower-triangular linear system $(I + M) U = \mathrm{diag}(\beta) V - \mathrm{diag}(\beta \odot \gamma) K S_{-1}$,
+where $M_{i,j} = \beta_i \gamma_{i,j} (k_i^{\top} k_j)$ for $i > j$.
+Solving for the WY factors $[W, \tilde{U}] = (I + M)^{-1} [\mathrm{diag}(\beta \odot \gamma) K,\; \mathrm{diag}(\beta) V]$
+in parallel across all chunks via batched triangular solves reduces the sequential
+loop from $T$ steps to $\lceil T / C \rceil$ chunk updates:
+
+$$U = \tilde{U} - W S_{-1}, \qquad
+O = (\mathrm{diag}(\gamma) \tilde{Q}) S_{-1} + A U, \qquad
+S_{\text{end}} = \gamma_{C-1} S_{-1} + (\mathrm{diag}(\gamma_{C-1, \cdot}) K)^{\top} U$$
+
+where $\tilde{Q} = Q / \sqrt{d_k}$ and $A_{i,j} = \gamma_{i,j} (\tilde{q}_i^{\top} k_j)$
+for $i \ge j$. Unit tests verify that `gated_delta_chunkwise` matches
+`gated_delta_recurrent` to $< 10^{-10}$ in float64 for both forward outputs/states
+and all backward gradients across divisible and non-divisible sequence lengths.
+
 ---
 
 ## 🗺️ How this maps to the paper
@@ -84,7 +106,7 @@ and a unit test proves the two forms agree to $< 10^{-10}$ in float64.
 | Gating: data-dependent decay $\alpha_t$ and write strength $\beta_t$ | sigmoid projections per head in `GatedDeltaNetBlock` |
 | L2-normalized $q, k$; $q$ scaled by $1/\sqrt{d_k}$ | in the block / recurrent function respectively |
 | Gated output (sigmoid gate on the mixer output) | `output_gate` in `GatedDeltaNetBlock` |
-| Chunkwise parallel form (WY representation) | ❌ **not implemented** (sequential reference only) |
+| Chunkwise parallel form (WY representation) | `gated_delta_chunkwise` in `src/gdn_lab/gdn.py` (optional `chunk_size` on `GatedDeltaNetBlock`) |
 | Short depthwise convolutions on $q, k, v$ | ❌ not implemented (noted as a limitation) |
 | Fused Triton kernels | ❌ out of scope |
 
@@ -98,23 +120,25 @@ and gradients flow to every projection.
 
 ```
 src/gdn_lab/
-  gdn.py        # gated_delta_recurrent + GatedDeltaNetBlock (mixer + MLP)
+  gdn.py        # gated_delta_recurrent, gated_delta_chunkwise (WY), GatedDeltaNetBlock
   attention.py  # CausalAttentionBlock baseline (same MLP / norms)
   recall.py     # MQAR-lite data: interleaved key/value pairs + query
 scripts/
-  train_recall.py   # trains both models on identical streams, prints a table
-  overfit_probe.py  # can GDN memorize a fixed 256-example set? (yes, see below)
-  round2.py         # round-2 hypothesis sweep (gate init / LR / state size / length)
-  round3.py         # round-3 length generalization (train 8 pairs, eval 8..24 pairs)
-  length_sweep.py   # full train x eval sequence-length sweep CLI (CSV + JSON output)
+  bench_chunkwise.py # CPU latency & accuracy benchmark: recurrent vs chunkwise WY
+  train_recall.py    # trains both models on identical streams, prints a table
+  overfit_probe.py   # can GDN memorize a fixed 256-example set? (yes, see below)
+  round2.py          # round-2 hypothesis sweep (gate init / LR / state size / length)
+  round3.py          # round-3 length generalization (train 8 pairs, eval 8..24 pairs)
+  length_sweep.py    # full train x eval sequence-length sweep CLI (CSV + JSON output)
 results/
+  bench_chunkwise.json        # CPU recurrent vs chunkwise/WY benchmark measurements
   round3.json                 # machine-readable round-3 measurements and provenance
   length_sweep.csv            # flat CSV dataset (72 rows: 3 train lengths x 4 models x 6 eval lengths)
   length_sweep.json           # JSON sidecar with full sweep config and rows
   length_sweep_nope.csv       # NoPE (--no-pos-emb) control sweep CSV (72 rows, same grid)
   length_sweep_nope_vs_abs.csv # paired NoPE vs absolute-position comparison CSV (72 rows)
 tests/
-  test_gdn.py          # invariants, form equivalence, gradients, gates, data sanity
+  test_gdn.py          # invariants, Householder & chunkwise WY equivalence, gradients, gates, data sanity
   test_length_sweep.py # CLI parsing, grid validation, deterministic CSV/JSON output
 ```
 
@@ -126,12 +150,50 @@ tests/
 python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 
-.venv/bin/python -m pytest -q          # 15 passed, 1 skipped (chunkwise not shipped)
+.venv/bin/python -m pytest -q          # 32 passed
+.venv/bin/python scripts/bench_chunkwise.py
 .venv/bin/python scripts/train_recall.py
 ```
 
 The training script is deterministic for a fixed `--seed` and finishes in
 well under a minute on CPU with default settings.
+
+---
+
+## ⚡ Chunkwise WY parallel form and CPU benchmark
+
+`scripts/bench_chunkwise.py` compares `gated_delta_recurrent` against
+`gated_delta_chunkwise` on CPU across sequence lengths and chunk sizes
+(`B=4, H=4, D=32`, `float32`, single thread, median of 10 runs after 3 warmup
+runs, PyTorch `2.16.0+cpu`, saved in `results/bench_chunkwise.json`).
+
+```bash
+.venv/bin/python scripts/bench_chunkwise.py --json-out results/bench_chunkwise.json
+```
+
+| T | C | Rec fwd (ms) | Chk fwd (ms) | Fwd speedup | Rec fwd+bwd (ms) | Chk fwd+bwd (ms) | Fwd+bwd speedup | Max fp32 diff |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 16 | 9.08 | 1.83 | 4.97x | 78.29 | 5.38 | 14.57x | 2.68e-07 |
+| 64 | 32 | 9.08 | 2.10 | 4.31x | 78.29 | 5.53 | 14.16x | 5.36e-07 |
+| 64 | 64 | 9.08 | 2.22 | 4.10x | 78.29 | 7.57 | 10.34x | 1.22e-06 |
+| 128 | 16 | 16.29 | 2.80 | 5.82x | 194.62 | 10.33 | 18.84x | 4.77e-07 |
+| 128 | 32 | 16.29 | 3.28 | 4.96x | 194.62 | 10.09 | 19.28x | 5.96e-07 |
+| 128 | 64 | 16.29 | 4.11 | 3.97x | 194.62 | 15.87 | 12.26x | 2.26e-06 |
+| 256 | 16 | 62.64 | 5.80 | 10.81x | 424.32 | 32.72 | 12.97x | 2.98e-07 |
+| 256 | 32 | 62.64 | 10.66 | 5.88x | 424.32 | 99.27 | 4.27x | 4.17e-07 |
+| 256 | 64 | 62.64 | 13.05 | 4.80x | 424.32 | 71.83 | 5.91x | 1.67e-06 |
+| 512 | 16 | 74.92 | 10.69 | 7.01x | 515.71 | 50.50 | 10.21x | 3.58e-07 |
+| 512 | 32 | 74.92 | 13.05 | 5.74x | 515.71 | 46.80 | 11.02x | 4.47e-07 |
+| 512 | 64 | 74.92 | 18.10 | 4.14x | 515.71 | 78.90 | 6.54x | 1.55e-06 |
+
+- **Speedup on CPU:** Replacing $T$ sequential Python/PyTorch steps with
+  $\lceil T/C \rceil$ inter-chunk matmuls and batched triangular solves yields
+  4.0x to 10.8x faster forward passes and 4.3x to 19.3x faster forward+backward
+  passes. `C=16` to `32` is the CPU sweet spot before the $O(C^2)$ intra-chunk
+  solve dominates.
+- **Numerical agreement:** Maximum absolute error against the sequential
+  reference in `float32` stays between `2.7e-7` and `2.3e-6` across all tested
+  sequence lengths and chunk sizes (and `< 1e-10` in `float64` in unit tests).
 
 ---
 
@@ -460,10 +522,11 @@ absolute positional embeddings in the tail, the same 72-row grid (`seed=0`,
 
 ## ⚠️ Limitations
 
-- **Reference implementation.** The recurrent form is $O(T)$ sequential
-  Python/PyTorch steps: fine for study and short sequences, not a kernel.
-- **No chunkwise/WY parallel form**, no fused kernels, no short convolutions,
-  scalar (not per-channel) decay; for per-channel gating see Kimi Linear's KDA.
+- **Reference implementation.** Both `gated_delta_recurrent` and
+  `gated_delta_chunkwise` are plain PyTorch references: fine for study,
+  verification, and CPU prototyping, not fused kernels.
+- **No fused kernels, no short convolutions**, scalar (not per-channel) decay;
+  for per-channel gating see Kimi Linear's KDA.
 - **One seed, one small configuration** for the experiment; treat the numbers
   as a reproducible smoke comparison, not a benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
