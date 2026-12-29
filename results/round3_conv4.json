@@ -10,7 +10,8 @@
     "comparison_source": "results/round3.json (plain GDN rows, base_commit 0460746, same protocol)",
     "multi_seed_followup": "q-hobby-repos-0252: seeds 1 and 2 run 2026-12-29 with the identical protocol via scripts/round3.py --seed {1,2} (training/init seed only; eval generator seeds unchanged at 1000 + n_pairs). Aggregate is mean +/- SE over seeds {0,1,2} (SE = sample SD / sqrt(3)).",
     "multi_seed_followup_2l_n5": "q-hobby-repos-0253: gdn-conv4-2L seeds 3 and 4 run 2026-12-29 with the identical protocol via scripts/round3.py --seed {3,4} (training/init seed only; eval generator seeds unchanged at 1000 + n_pairs). The 2L aggregate is mean +/- SE over seeds {0,1,2,3,4} (SE = sample SD / sqrt(5)). The 1L aggregate remains n=3 over seeds {0,1,2}.",
-    "multi_seed_followup_1l_n5": "q-hobby-repos-0254: gdn-conv4-1L seeds 3 and 4 run 2026-12-29 with the identical protocol via scripts/round3.py --seed {3,4} (training/init seed only; eval generator seeds unchanged at 1000 + n_pairs). The 1L aggregate is mean +/- SE over seeds {0,1,2,3,4} (SE = sample SD / sqrt(5)). The 2L aggregate is already n=5 from q-hobby-repos-0253."
+    "multi_seed_followup_1l_n5": "q-hobby-repos-0254: gdn-conv4-1L seeds 3 and 4 run 2026-12-29 with the identical protocol via scripts/round3.py --seed {3,4} (training/init seed only; eval generator seeds unchanged at 1000 + n_pairs). The 1L aggregate is mean +/- SE over seeds {0,1,2,3,4} (SE = sample SD / sqrt(5)). The 2L aggregate is already n=5 from q-hobby-repos-0253.",
+    "paired_seed_diff_followup": "q-hobby-repos-0255: paired-seed 1L-2L differences recomputed from the existing n=5 runs in this file (seeds 0-4); mean +/- SE over the 5 paired differences (SE = sample SD / sqrt(5)). No new training runs were executed."
   },
   "config": {
     "train_pairs": 8,
@@ -354,6 +355,75 @@
           0.051836732774972916
         ]
       }
+    }
+  },
+  "paired_seed_diff_1l_minus_2l": {
+    "definition": "per-seed difference gdn-conv4-1L minus gdn-conv4-2L, computed from the existing runs (seed 0) and per_seed_runs (seeds 1-4) in this file; no new runs, no re-roll",
+    "n": 5,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "se_formula": "sample SD / sqrt(5)",
+    "accs": {
+      "8": {
+        "mean": -0.00078125,
+        "se": 0.004646631739597781,
+        "values": [
+          -0.00390625,
+          -0.005859375,
+          0.017578125,
+          -0.0078125,
+          -0.00390625
+        ]
+      },
+      "12": {
+        "mean": 0.009765625,
+        "se": 0.024063895048845995,
+        "values": [
+          -0.044921875,
+          -0.00390625,
+          0.09765625,
+          -0.015625,
+          0.015625
+        ]
+      },
+      "16": {
+        "mean": 0.001171875,
+        "se": 0.030380983367735565,
+        "values": [
+          -0.10546875,
+          0.01171875,
+          0.083984375,
+          0.00390625,
+          0.01171875
+        ]
+      },
+      "24": {
+        "mean": -0.008203125,
+        "se": 0.04099888051063102,
+        "values": [
+          -0.13671875,
+          0.0,
+          0.109375,
+          -0.046875,
+          0.033203125
+        ]
+      }
+    },
+    "loss": {
+      "mean": -0.000899542449042201,
+      "se": 0.01433950088715952,
+      "values": [
+        0.00565111287869513,
+        0.006138301454484463,
+        -0.030620982870459557,
+        0.0459385896101594,
+        -0.03160473331809044
+      ]
     }
   }
 }
