@@ -1,0 +1,163 @@
+{
+  "provenance": {
+    "base_commit": "ede3e4f (content of main 6c0238a, PR #20 squash)",
+    "script": "scripts/round3.py --no-pos-emb (added in this change, q-hobby-repos-0259)",
+    "date": "2026-12-29",
+    "torch_version": "2.16.0+cpu",
+    "device": "cpu",
+    "execution": "3 runs (seeds 0,1,2) executed in parallel processes, each --runs gdn-conv4-1L --no-pos-emb --seed <s>, torch 1 thread",
+    "comparison_source": "results/round3_conv4.json (gdn-conv4-1L with learned absolute position embeddings, same protocol)"
+  },
+  "config": {
+    "pos_emb": "none",
+    "use_pos_emb": false,
+    "train_pairs": 8,
+    "eval_pairs": [
+      8,
+      12,
+      16,
+      24
+    ],
+    "eval_n": 512,
+    "eval_seed_formula": "1000 + n_pairs",
+    "seed": 0,
+    "steps": 1200,
+    "batch_size": 64,
+    "lr": 0.003,
+    "schedule": "constant",
+    "d_model": 64,
+    "heads": 4,
+    "max_pairs": 24,
+    "num_threads": 1,
+    "torch_version": "2.16.0+cpu",
+    "seeds": [
+      0,
+      1,
+      2
+    ]
+  },
+  "per_seed_runs": {
+    "0": [
+      {
+        "name": "gdn-conv4-1L",
+        "block": "gdn",
+        "pos_emb": "none",
+        "conv_kernel_size": 4,
+        "params": 61928,
+        "layers": 1,
+        "steps": 1200,
+        "loss": 0.008979816921055317,
+        "seconds": 677.1956929060002,
+        "accs": {
+          "8": 0.994140625,
+          "12": 0.966796875,
+          "16": 0.927734375,
+          "24": 0.76953125
+        }
+      }
+    ],
+    "1": [
+      {
+        "name": "gdn-conv4-1L",
+        "block": "gdn",
+        "pos_emb": "none",
+        "conv_kernel_size": 4,
+        "params": 61928,
+        "layers": 1,
+        "steps": 1200,
+        "loss": 0.11466675996780396,
+        "seconds": 672.342959312,
+        "accs": {
+          "8": 0.984375,
+          "12": 0.951171875,
+          "16": 0.85546875,
+          "24": 0.705078125
+        }
+      }
+    ],
+    "2": [
+      {
+        "name": "gdn-conv4-1L",
+        "block": "gdn",
+        "pos_emb": "none",
+        "conv_kernel_size": 4,
+        "params": 61928,
+        "layers": 1,
+        "steps": 1200,
+        "loss": 0.06231990456581116,
+        "seconds": 666.4282214330001,
+        "accs": {
+          "8": 1.0,
+          "12": 0.966796875,
+          "16": 0.912109375,
+          "24": 0.734375
+        }
+      }
+    ]
+  },
+  "aggregate": {
+    "gdn-conv4-1L-nope": {
+      "accs": {
+        "8": {
+          "mean": 0.9928385416666666,
+          "se": 0.004557291666666667,
+          "values": [
+            0.994140625,
+            0.984375,
+            1.0
+          ]
+        },
+        "12": {
+          "mean": 0.9615885416666666,
+          "se": 0.005208333333333333,
+          "values": [
+            0.966796875,
+            0.951171875,
+            0.966796875
+          ]
+        },
+        "16": {
+          "mean": 0.8984375,
+          "se": 0.021952754296988758,
+          "values": [
+            0.927734375,
+            0.85546875,
+            0.912109375
+          ]
+        },
+        "24": {
+          "mean": 0.736328125,
+          "se": 0.01863162502767472,
+          "values": [
+            0.76953125,
+            0.705078125,
+            0.734375
+          ]
+        }
+      },
+      "loss": {
+        "mean": 0.06198882715155681,
+        "se": 0.030509641600824842,
+        "values": [
+          0.008979816921055317,
+          0.11466675996780396,
+          0.06231990456581116
+        ]
+      }
+    }
+  },
+  "delta_vs_abs_conv4": {
+    "vs_seed0_abs": {
+      "8": -0.0032552083333333703,
+      "12": 0.03385416666666663,
+      "16": 0.06640625,
+      "24": 0.0859375
+    },
+    "vs_abs_mean_n5": {
+      "8": 0.00455729166666663,
+      "12": 0.033072916666666674,
+      "16": 0.055468749999999956,
+      "24": 0.0703125
+    }
+  }
+}

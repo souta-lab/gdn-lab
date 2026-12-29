@@ -136,6 +136,7 @@ results/
   bench_chunkwise.json        # CPU recurrent vs chunkwise/WY benchmark measurements
   round3.json                 # machine-readable round-3 measurements and provenance
   round3_conv4.json           # round-3 follow-up: conv4 GDN rows + deltas vs plain GDN
+  round3_conv4_nope.json      # round-3 follow-up: conv4 1L NoPE (--no-pos-emb) seeds 0-2 + aggregate
   length_sweep.csv            # flat CSV dataset (72 rows: 3 train lengths x 4 models x 6 eval lengths)
   length_sweep.json           # JSON sidecar with full sweep config and rows
   length_sweep_conv4.csv      # conv4 GDN variants sweep CSV (36 rows: 3 train lengths x 2 models x 6 eval lengths)
@@ -595,6 +596,45 @@ average.
   +10.94 pt on seed 2), so the null mean is an average of large,
   sign-changing seed effects, not evidence that the two models behave
   identically on any given seed.
+### Round 3 follow-up 5: conv4 1L with NoPE (no positional embedding)
+
+`scripts/round3.py` now accepts `--no-pos-emb` (the same NoPE control
+option as `scripts/length_sweep.py`): the learned absolute positional
+table is dropped entirely, so the model sees token embeddings only.
+The 1-layer conv4 model was run with training/init seeds 0, 1 and 2
+under the otherwise identical round-3 protocol (train 8 pairs, 1,200
+steps, eval 512 examples at 8/12/16/24 pairs, eval generator seeds
+unchanged at 1000 + n_pairs; raw per-seed runs and the aggregate in
+`results/round3_conv4_nope.json`). Mean ± SE over the three seeds
+(SE = sample SD / √3):
+
+| Model | Params | Final train loss | p=8 (17 tok) | p=12 (25 tok) | p=16 (33 tok) | p=24 (49 tok) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gdn-conv4-1L` (NoPE) | 61,928 | 0.0620 ± 0.0305 | **99.28% ± 0.46** | **96.16% ± 0.52** | **89.84% ± 2.20** | **73.63% ± 1.86** |
+| `gdn-conv4-1L` (abs, n=5) | 65,064 | 0.0227 ± 0.0085 | **98.83% ± 0.32** | **92.85% ± 1.26** | **84.30% ± 1.90** | **66.60% ± 2.04** |
+
+Per-seed NoPE rows:
+
+| Run | Final train loss | p=8 | p=12 | p=16 | p=24 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| seed 0 | 0.0090 | 99.41% | 96.68% | 92.77% | 76.95% |
+| seed 1 | 0.1147 | 98.44% | 95.12% | 85.55% | 70.51% |
+| seed 2 | 0.0623 | 100.00% | 96.68% | 91.21% | 73.44% |
+
+- **Removing the positional table does not hurt the conv4 model; it
+  helps, and the help grows with eval length.** Against the abs-position
+  5-seed means the NoPE 3-seed means are +0.46 pt at 8 pairs, +3.31 pt
+  at 12, +5.55 pt at 16 and +7.03 pt at 24 pairs. The untrained tail
+  positions of the learned table (positions ≥ 17 stay at random init
+  during training) act as noise at longer eval lengths; with NoPE the
+  short convolutions supply the local order information on their own.
+- **So the conv gain is not the conv substituting for position
+  embeddings.** The conv4 advantage over plain GDN survives — and
+  improves — with no positional table at all, which points at the
+  local-mixing/addressing mechanism itself rather than a positional
+  crutch. (Caveat: NoPE here is n=3 against abs n=5, and the NoPE final
+  train losses are higher and more variable across seeds, 0.0090 to
+  0.1147, while its eval accuracies are uniformly high.)
 
 ---
 
