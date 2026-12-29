@@ -141,6 +141,8 @@ results/
   length_sweep.json           # JSON sidecar with full sweep config and rows
   length_sweep_conv4.csv      # conv4 GDN variants sweep CSV (36 rows: 3 train lengths x 2 models x 6 eval lengths)
   length_sweep_nope.csv       # NoPE (--no-pos-emb) control sweep CSV (72 rows, same grid)
+  length_sweep_conv4_nope.csv # conv4 1L NoPE sweep CSV (18 rows: 3 train lengths x 6 eval lengths)
+  length_sweep_conv4_nope.json # JSON sidecar for the conv4 NoPE sweep
   length_sweep_nope_vs_abs.csv # paired NoPE vs absolute-position comparison CSV (72 rows)
 tests/
   test_gdn.py          # invariants, Householder & chunkwise WY equivalence, gradients, gates, data sanity
@@ -799,6 +801,46 @@ data is paired between the conv4 and plain rows.
   artifact of longer training streams.
 - Parameter cost is minimal: 66,088 (`gdn-conv4-1L`, +960 vs plain 1L) and
   121,712 (`gdn-conv4-2L`, +1,920 vs plain 2L).
+
+### Conv4 × NoPE mechanism check (`gdn-conv4-1L`, `--no-pos-emb`)
+
+Pre-registered follow-up (PREREG-next-conv4-mechanism, 2026-12-29): is the
+conv4 advantage mainly the convolution substituting for positional
+information, or an improvement of the addressing mechanism itself? The
+identical grid was run for `gdn-conv4-1L` only with `--no-pos-emb`
+(`seed=0`, 600 steps, 512 eval examples per length;
+`results/length_sweep_conv4_nope.csv`, 18 rows, 61,928 params).
+Pre-fixed criterion: the mean of (conv4-NoPE − plain-abs) over the
+`train_pairs=16`, `eval_pairs<=16` cells decides — below +20 pt means
+position substitution is primary, +50 pt or more means the addressing
+mechanism is primary, in between means both.
+
+| Train pairs | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 (9 tok) | 0.0758 | 99.02% | 84.18% | 64.06% | 55.08% | 37.30% | 31.05% |
+| 8 (17 tok) | 0.2192 | 99.80% | 95.90% | 86.91% | 76.76% | 60.16% | 49.22% |
+| 16 (33 tok) | 3.1901 | 20.90% | 16.41% | 11.52% | 12.89% | 6.45% | 9.77% |
+
+- **Formal verdict (pre-registered criterion): position substitution is
+  primary.** The key cells average **+0.88 pt** (−1.76 / +0.98 / 0.00 /
+  +4.30 pt at p=4/8/12/16), far below the +20 pt threshold: at
+  `train_pairs=16` the entire conv4 advantage over plain GDN disappears
+  when the positional table is removed.
+- **But the disappearance is a convergence collapse, not a gradual
+  shrink.** At `train_pairs=16`, conv4-NoPE stays in the unconverged
+  regime (final loss 3.19, like plain GDN's ≈3.29) while conv4 with
+  absolute positions reaches loss 0.25 and 92.77–100% at `p<=16`
+  (−79 to −86 pt vs conv4-abs). The positional table is what lets conv4
+  escape the unconverged regime at the longest training length.
+- **At shorter training lengths the picture reverses.** At
+  `train_pairs=4` and `8`, conv4-NoPE retains almost the full conv4
+  advantage over plain-abs (mean +48.79 and +63.70 pt across eval
+  lengths; within −8.01 to +8.01 pt of conv4-abs per cell), consistent
+  with the Round 3 NoPE result (train 8, 1200 steps). So conv4 does not
+  need positional embeddings at short/medium lengths — the interaction
+  is specific to `train_pairs=16` at 600 steps, and the registered
+  1200-step train16 follow-up is needed to separate "position is
+  required" from "NoPE just converges slower at train16".
 
 ---
 
