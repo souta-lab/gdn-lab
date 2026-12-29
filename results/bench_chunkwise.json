@@ -1,0 +1,169 @@
+{
+  "config": {
+    "batch": 4,
+    "heads": 4,
+    "head_dim": 32,
+    "seq_lens": [
+      64,
+      128,
+      256,
+      512
+    ],
+    "chunk_sizes": [
+      16,
+      32,
+      64
+    ],
+    "warmup": 3,
+    "iters": 10,
+    "threads": 1,
+    "seed": 0,
+    "torch_version": "2.16.0+cpu"
+  },
+  "rows": [
+    {
+      "seq_len": 64,
+      "chunk_size": 16,
+      "rec_fwd_ms": 9.081,
+      "chk_fwd_ms": 1.827,
+      "fwd_speedup": 4.97,
+      "rec_fb_ms": 78.29,
+      "chk_fb_ms": 5.375,
+      "fb_speedup": 14.57,
+      "max_out_diff_fp32": 8.940696716308594e-08,
+      "max_state_diff_fp32": 2.682209014892578e-07
+    },
+    {
+      "seq_len": 64,
+      "chunk_size": 32,
+      "rec_fwd_ms": 9.081,
+      "chk_fwd_ms": 2.105,
+      "fwd_speedup": 4.31,
+      "rec_fb_ms": 78.29,
+      "chk_fb_ms": 5.53,
+      "fb_speedup": 14.16,
+      "max_out_diff_fp32": 1.341104507446289e-07,
+      "max_state_diff_fp32": 5.364418029785156e-07
+    },
+    {
+      "seq_len": 64,
+      "chunk_size": 64,
+      "rec_fwd_ms": 9.081,
+      "chk_fwd_ms": 2.217,
+      "fwd_speedup": 4.1,
+      "rec_fb_ms": 78.29,
+      "chk_fb_ms": 7.573,
+      "fb_speedup": 10.34,
+      "max_out_diff_fp32": 2.1606683731079102e-07,
+      "max_state_diff_fp32": 1.2218952178955078e-06
+    },
+    {
+      "seq_len": 128,
+      "chunk_size": 16,
+      "rec_fwd_ms": 16.285,
+      "chk_fwd_ms": 2.798,
+      "fwd_speedup": 5.82,
+      "rec_fb_ms": 194.623,
+      "chk_fb_ms": 10.333,
+      "fb_speedup": 18.84,
+      "max_out_diff_fp32": 7.450580596923828e-08,
+      "max_state_diff_fp32": 4.76837158203125e-07
+    },
+    {
+      "seq_len": 128,
+      "chunk_size": 32,
+      "rec_fwd_ms": 16.285,
+      "chk_fwd_ms": 3.281,
+      "fwd_speedup": 4.96,
+      "rec_fb_ms": 194.623,
+      "chk_fb_ms": 10.093,
+      "fb_speedup": 19.28,
+      "max_out_diff_fp32": 1.341104507446289e-07,
+      "max_state_diff_fp32": 5.960464477539062e-07
+    },
+    {
+      "seq_len": 128,
+      "chunk_size": 64,
+      "rec_fwd_ms": 16.285,
+      "chk_fwd_ms": 4.107,
+      "fwd_speedup": 3.97,
+      "rec_fb_ms": 194.623,
+      "chk_fb_ms": 15.874,
+      "fb_speedup": 12.26,
+      "max_out_diff_fp32": 2.60770320892334e-07,
+      "max_state_diff_fp32": 2.2649765014648438e-06
+    },
+    {
+      "seq_len": 256,
+      "chunk_size": 16,
+      "rec_fwd_ms": 62.644,
+      "chk_fwd_ms": 5.796,
+      "fwd_speedup": 10.81,
+      "rec_fb_ms": 424.317,
+      "chk_fb_ms": 32.718,
+      "fb_speedup": 12.97,
+      "max_out_diff_fp32": 1.043081283569336e-07,
+      "max_state_diff_fp32": 2.980232238769531e-07
+    },
+    {
+      "seq_len": 256,
+      "chunk_size": 32,
+      "rec_fwd_ms": 62.644,
+      "chk_fwd_ms": 10.662,
+      "fwd_speedup": 5.88,
+      "rec_fb_ms": 424.317,
+      "chk_fb_ms": 99.268,
+      "fb_speedup": 4.27,
+      "max_out_diff_fp32": 1.341104507446289e-07,
+      "max_state_diff_fp32": 4.172325134277344e-07
+    },
+    {
+      "seq_len": 256,
+      "chunk_size": 64,
+      "rec_fwd_ms": 62.644,
+      "chk_fwd_ms": 13.053,
+      "fwd_speedup": 4.8,
+      "rec_fb_ms": 424.317,
+      "chk_fb_ms": 71.834,
+      "fb_speedup": 5.91,
+      "max_out_diff_fp32": 3.725290298461914e-07,
+      "max_state_diff_fp32": 1.6689300537109375e-06
+    },
+    {
+      "seq_len": 512,
+      "chunk_size": 16,
+      "rec_fwd_ms": 74.92,
+      "chk_fwd_ms": 10.689,
+      "fwd_speedup": 7.01,
+      "rec_fb_ms": 515.709,
+      "chk_fb_ms": 50.498,
+      "fb_speedup": 10.21,
+      "max_out_diff_fp32": 8.940696716308594e-08,
+      "max_state_diff_fp32": 3.5762786865234375e-07
+    },
+    {
+      "seq_len": 512,
+      "chunk_size": 32,
+      "rec_fwd_ms": 74.92,
+      "chk_fwd_ms": 13.046,
+      "fwd_speedup": 5.74,
+      "rec_fb_ms": 515.709,
+      "chk_fb_ms": 46.8,
+      "fb_speedup": 11.02,
+      "max_out_diff_fp32": 1.7136335372924805e-07,
+      "max_state_diff_fp32": 4.470348358154297e-07
+    },
+    {
+      "seq_len": 512,
+      "chunk_size": 64,
+      "rec_fwd_ms": 74.92,
+      "chk_fwd_ms": 18.101,
+      "fwd_speedup": 4.14,
+      "rec_fb_ms": 515.709,
+      "chk_fb_ms": 78.899,
+      "fb_speedup": 6.54,
+      "max_out_diff_fp32": 4.3213367462158203e-07,
+      "max_state_diff_fp32": 1.5497207641601562e-06
+    }
+  ]
+}

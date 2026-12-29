@@ -61,13 +61,120 @@ def test_householder_equivalence():
     assert (final - reference).abs().max() < 1e-10
 
 
-@pytest.mark.skipif(not hasattr(gdn, "gated_delta_chunkwise"), reason="Sequential reference shipped")
 def test_chunkwise():
     q, k, v, a, b, s = inputs()
+    original = s.clone()
     expected = gdn.gated_delta_recurrent(q, k, v, a.sigmoid(), b.sigmoid(), s)
     actual = gdn.gated_delta_chunkwise(q, k, v, a.sigmoid(), b.sigmoid(), s)
+    assert torch.equal(s, original)
+    for x, y in zip(actual, expected):
+        torch.testing.assert_close(x, y, atol=1e-10, rtol=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("seq_len", "chunk_size"),
+    [(1, 1), (1, 4), (5, 64), (7, 3), (16, 4), (35, 16)],
+)
+@pytest.mark.parametrize("with_initial_state", [False, True])
+def test_chunkwise_matches_recurrent_shapes_and_chunks(seq_len, chunk_size, with_initial_state):
+    gen = torch.Generator().manual_seed(100 + seq_len * 7 + chunk_size)
+    b, h, dk, dv = 2, 3, 8, 6
+    q = torch.nn.functional.normalize(torch.randn(b, h, seq_len, dk, generator=gen, dtype=torch.float64), dim=-1)
+    k = torch.nn.functional.normalize(torch.randn(b, h, seq_len, dk, generator=gen, dtype=torch.float64), dim=-1)
+    v = torch.randn(b, h, seq_len, dv, generator=gen, dtype=torch.float64)
+    a = torch.randn(b, h, seq_len, generator=gen, dtype=torch.float64).sigmoid()
+    beta = torch.randn(b, h, seq_len, generator=gen, dtype=torch.float64).sigmoid()
+    s0 = torch.randn(b, h, dk, dv, generator=gen, dtype=torch.float64) if with_initial_state else None
+    expected = gdn.gated_delta_recurrent(q, k, v, a, beta, s0)
+    actual = gdn.gated_delta_chunkwise(q, k, v, a, beta, s0, chunk_size=chunk_size)
+    for x, y in zip(actual, expected):
+        torch.testing.assert_close(x, y, atol=1e-10, rtol=1e-10)
+
+
+def test_chunkwise_float32_equivalence():
+    gen = torch.Generator().manual_seed(42)
+    b, h, t, dk, dv = 2, 4, 67, 16, 16
+    q = torch.nn.functional.normalize(torch.randn(b, h, t, dk, generator=gen), dim=-1)
+    k = torch.nn.functional.normalize(torch.randn(b, h, t, dk, generator=gen), dim=-1)
+    v = torch.randn(b, h, t, dv, generator=gen)
+    a = torch.randn(b, h, t, generator=gen).sigmoid()
+    beta = torch.randn(b, h, t, generator=gen).sigmoid()
+    s0 = torch.randn(b, h, dk, dv, generator=gen)
+    expected = gdn.gated_delta_recurrent(q, k, v, a, beta, s0)
+    actual = gdn.gated_delta_chunkwise(q, k, v, a, beta, s0, chunk_size=16)
     for x, y in zip(actual, expected):
         torch.testing.assert_close(x, y, atol=1e-5, rtol=1e-5)
+
+
+def test_chunkwise_edge_cases():
+    # Empty sequence
+    q = torch.empty(2, 3, 0, 4)
+    v = torch.empty(2, 3, 0, 6)
+    out, state = gdn.gated_delta_chunkwise(q, q, v, torch.empty(2, 3, 0), torch.empty(2, 3, 0), chunk_size=4)
+    assert out.shape == (2, 3, 0, 6)
+    assert torch.equal(state, torch.zeros(2, 3, 4, 6))
+
+    # Exact zero decay (hard reset) in mixed positions must not produce NaNs
+    q, k, v, a, b, s = inputs()
+    a_zero = a.sigmoid()
+    a_zero[:, :, 2] = 0.0
+    a_zero[0, 1, 0] = 0.0
+    b_sig = b.sigmoid()
+    expected = gdn.gated_delta_recurrent(q, k, v, a_zero, b_sig, s)
+    actual = gdn.gated_delta_chunkwise(q, k, v, a_zero, b_sig, s, chunk_size=3)
+    for x, y in zip(actual, expected):
+        assert torch.isfinite(x).all()
+        torch.testing.assert_close(x, y, atol=1e-12, rtol=1e-12)
+
+    # Invalid chunk_size
+    with pytest.raises(ValueError):
+        gdn.gated_delta_chunkwise(q, k, v, a.sigmoid(), b_sig, s, chunk_size=0)
+
+
+def test_chunkwise_gradients_match_recurrent():
+    gen = torch.Generator().manual_seed(99)
+    b, h, t, dk, dv = 2, 3, 19, 6, 5
+    base = [
+        torch.nn.functional.normalize(torch.randn(b, h, t, dk, generator=gen, dtype=torch.float64), dim=-1),
+        torch.nn.functional.normalize(torch.randn(b, h, t, dk, generator=gen, dtype=torch.float64), dim=-1),
+        torch.randn(b, h, t, dv, generator=gen, dtype=torch.float64),
+        torch.randn(b, h, t, generator=gen, dtype=torch.float64).sigmoid(),
+        torch.randn(b, h, t, generator=gen, dtype=torch.float64).sigmoid(),
+        torch.randn(b, h, dk, dv, generator=gen, dtype=torch.float64),
+    ]
+    rec_args = [x.clone().requires_grad_(True) for x in base]
+    chk_args = [x.clone().requires_grad_(True) for x in base]
+
+    out_r, st_r = gdn.gated_delta_recurrent(*rec_args)
+    (out_r.square().mean() + 0.5 * st_r.square().mean()).backward()
+
+    out_c, st_c = gdn.gated_delta_chunkwise(*chk_args, chunk_size=6)
+    (out_c.square().mean() + 0.5 * st_c.square().mean()).backward()
+
+    torch.testing.assert_close(out_c, out_r, atol=1e-10, rtol=1e-10)
+    torch.testing.assert_close(st_c, st_r, atol=1e-10, rtol=1e-10)
+    for r_arg, c_arg in zip(rec_args, chk_args):
+        torch.testing.assert_close(c_arg.grad, r_arg.grad, atol=1e-10, rtol=1e-10)
+
+
+def test_block_chunkwise_matches_recurrent():
+    torch.manual_seed(11)
+    rec_block = gdn.GatedDeltaNetBlock(16, 4).double()
+    chk_block = gdn.GatedDeltaNetBlock(16, 4, chunk_size=4).double()
+    chk_block.load_state_dict(rec_block.state_dict())
+
+    x_rec = torch.randn(2, 13, 16, dtype=torch.float64, requires_grad=True)
+    x_chk = x_rec.detach().clone().requires_grad_(True)
+
+    y_rec = rec_block(x_rec)
+    y_chk = chk_block(x_chk)
+    torch.testing.assert_close(y_chk, y_rec, atol=1e-10, rtol=1e-10)
+
+    y_rec.square().mean().backward()
+    y_chk.square().mean().backward()
+    torch.testing.assert_close(x_chk.grad, x_rec.grad, atol=1e-10, rtol=1e-10)
+    for (name, p_rec), (_, p_chk) in zip(rec_block.named_parameters(), chk_block.named_parameters()):
+        torch.testing.assert_close(p_chk.grad, p_rec.grad, atol=1e-10, rtol=1e-10, msg=name)
 
 
 def test_gradient_flow():
