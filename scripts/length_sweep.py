@@ -33,11 +33,13 @@ Usage:
 """
 import argparse
 import csv
+from functools import partial
 import json
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import sys
 import time
+from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -58,12 +60,16 @@ TRAIN_PAIRS = [4, 8, 16]
 EVAL_PAIRS = [4, 8, 12, 16, 24, 32]
 EVAL_N = 512
 
-RUNS: dict[str, tuple[type[nn.Module], int]] = {
+RUNS: dict[str, tuple[Callable[..., nn.Module], int]] = {
     "gdn-1L": (GatedDeltaNetBlock, 1),
     "attn-1L": (CausalAttentionBlock, 1),
     "gdn-2L": (GatedDeltaNetBlock, 2),
     "attn-2L": (CausalAttentionBlock, 2),
+    "gdn-conv4-1L": (partial(GatedDeltaNetBlock, conv_kernel_size=4), 1),
+    "gdn-conv4-2L": (partial(GatedDeltaNetBlock, conv_kernel_size=4), 2),
 }
+
+CONV_KERNEL: dict[str, int] = {"gdn-conv4-1L": 4, "gdn-conv4-2L": 4}
 
 CSV_FIELDS = [
     "model", "block", "layers", "pos_emb", "params", "train_pairs", "train_seq_len",
@@ -84,7 +90,7 @@ class SweepModel(nn.Module):
 
     def __init__(
         self,
-        block: type[nn.Module],
+        block: Callable[..., nn.Module],
         layers: int,
         seed: int = SEED,
         use_pos_emb: bool = True,
@@ -238,7 +244,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--runs", default="all",
-        help="comma-separated run names (gdn-1L,attn-1L,gdn-2L,attn-2L) or 'all'")
+        help="comma-separated run names (gdn-1L,attn-1L,gdn-2L,attn-2L,gdn-conv4-1L,gdn-conv4-2L) or 'all'")
     parser.add_argument(
         "--train-pairs", type=parse_int_list, default=TRAIN_PAIRS,
         help="comma-separated training lengths in pairs (default 4,8,16)")
@@ -347,6 +353,7 @@ def main(argv: list[str] | None = None) -> None:
                 "jobs": args.jobs,
                 "torch_version": torch.__version__,
                 "csv_out": str(args.csv_out),
+                "conv_kernel_size": {name: CONV_KERNEL.get(name, 0) for name in names},
             },
             "rows": rows,
         }
