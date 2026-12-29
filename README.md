@@ -144,6 +144,9 @@ results/
   length_sweep_conv4_nope.csv # conv4 1L NoPE sweep CSV (18 rows: 3 train lengths x 6 eval lengths)
   length_sweep_conv4_nope.json # JSON sidecar for the conv4 NoPE sweep
   length_sweep_nope_vs_abs.csv # paired NoPE vs absolute-position comparison CSV (72 rows)
+  length_sweep_rope_t4.csv     # RoPE (--pos-mode rope) small sweep CSV (12 rows: attn-1L/2L, train_pairs=4)
+  length_sweep_rope_t4.json    # JSON sidecar for the RoPE sweep
+  length_sweep_rope_t4_vs_abs.csv # paired RoPE vs absolute-position comparison CSV (12 rows)
 tests/
   test_gdn.py          # invariants, Householder & chunkwise WY equivalence, gradients, gates, data sanity
   test_length_sweep.py # CLI parsing, grid validation, deterministic CSV/JSON output
@@ -841,6 +844,43 @@ mechanism is primary, in between means both.
   is specific to `train_pairs=16` at 600 steps, and the registered
   1200-step train16 follow-up is needed to separate "position is
   required" from "NoPE just converges slower at train16".
+
+### RoPE control sweep (`--pos-mode rope`, train_pairs=4)
+
+`--pos-mode` selects the position scheme (`abs` default, `nope`, `rope`;
+`--no-pos-emb` remains as the NoPE alias). In `rope` mode the learned table
+is dropped and rotary embeddings are applied to the q/k projections of the
+attention blocks (base 10000, no added parameters; GDN blocks run table-free,
+as in NoPE). As the third control in the position-encoding series, a small
+pre-registered sweep (fixed before the run: `attn-1L`/`attn-2L` only,
+`train_pairs=4`, same eval grid and protocol as the abs/NoPE sweeps —
+`seed=0`, 600 steps, 512 eval examples per length) was run and paired
+against the baseline CSVs (`results/length_sweep_rope_t4.csv`,
+`results/length_sweep_rope_t4_vs_abs.csv`).
+
+| Model | Mode | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `attn-1L` | abs | 1.6823 | 26.95% | 19.73% | 16.80% | 11.91% | 11.91% | 7.62% |
+| `attn-1L` | NoPE | 1.6962 | 26.56% | 18.95% | 16.02% | 13.09% | 13.48% | 7.62% |
+| `attn-1L` | RoPE | 1.6923 | 26.76% | 19.14% | 16.99% | 13.09% | 13.67% | 9.38% |
+| `attn-2L` | abs | 0.0069 | 99.80% | 46.48% | 33.20% | 20.70% | 16.99% | 16.21% |
+| `attn-2L` | NoPE | 0.4381 | 84.77% | 58.79% | 44.34% | 29.10% | 21.88% | 19.14% |
+| `attn-2L` | RoPE | 0.0022 | **100.00%** | **99.80%** | **90.62%** | **78.32%** | **50.39%** | **35.74%** |
+
+- **RoPE is the strongest position scheme for 2-layer attention in this
+  grid.** Unlike NoPE, it does not pay an in-distribution convergence cost
+  at 600 steps (final loss 0.0022, `p=4` 100.00%), and it beats both abs and
+  NoPE at every longer eval length — at `p=32` it more than doubles the
+  absolute-position baseline (35.74% vs 16.21%, +19.53 pt) and beats NoPE
+  by +16.60 pt. Relative (not absolute) position information appears to be
+  what the extrapolation regime was missing.
+- **1-layer attention is unchanged by the position scheme** (all three
+  modes within ~±2 pt at every length, final losses within 0.014), so the
+  RoPE gain is specific to the deeper attention model, not a generic
+  training-speed effect.
+- Scope note: this is the small `train_pairs=4` grid for the two attention
+  runs only, one seed; the full 72-row RoPE grid and GDN-side rotary
+  variants are left as follow-ups.
 
 ---
 
