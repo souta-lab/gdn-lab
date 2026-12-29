@@ -465,6 +465,31 @@ the picture completely:
   reversing the plain-GDN ordering. One seed, one small configuration, and
   the same untrained-tail-positional caveat as round 3 proper.
 
+### Round 3 follow-up: conv4 multi-seed (seeds 0, 1, 2)
+
+The seed-0 rows above were replicated with training/init seeds 1 and 2
+under the identical protocol (train 8 pairs, 1,200 steps, eval 512
+examples at 8/12/16/24 pairs; eval generator seeds unchanged at
+1000 + n_pairs; `scripts/round3.py --seed`, raw per-seed runs and the
+aggregate in `results/round3_conv4.json`). Mean ± SE over the three seeds
+(SE = sample SD / √3):
+
+| Model | Final train loss | p=8 (17 tok) | p=12 (25 tok) | p=16 (33 tok) | p=24 (49 tok) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `gdn-conv4-1L` | 0.0125 ± 0.0021 | **98.96% ± 0.56** | **93.88% ± 1.51** | **85.35% ± 2.76** | **67.32% ± 3.62** |
+| `gdn-conv4-2L` | 0.0187 ± 0.0130 | **98.70% ± 1.30** | **92.25% ± 5.01** | **85.68% ± 6.14** | **68.23% ± 8.43** |
+
+- **The headline survives multi-seed.** Both conv4 models solve the
+  in-distribution task on every seed (p=8 ≥ 96.09% in all six runs) and
+  stay far above plain GDN at every eval length, so the conv gain is not
+  a seed-0 artifact.
+- **The seed-0 ordering of 1L vs 2L does not survive.** Seed 0 favoured
+  2 layers at every length, but seed 2's 2-layer run is the weakest of
+  the six (final loss 0.0445; 51.56% at 24 pairs), and the 3-seed means
+  for 1L and 2L overlap within SE at every length. At this scale the
+  second layer buys no robust gain; the variance is in the 2-layer runs
+  (SE up to ±8.43 pt at 24 pairs, vs ±3.62 pt for 1 layer).
+
 ---
 
 ## 📈 Sequence-length sweep CLI and CSV dataset
