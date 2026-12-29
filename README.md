@@ -528,6 +528,31 @@ eval generator seeds unchanged), extending its aggregate to n=5
   weakest final loss (0.0560) yet a mid-pack p=24 accuracy (66.02%),
   so final train loss alone does not order the length generalization.
 
+### Round 3 follow-up 4: conv4 paired-seed 1L−2L difference (seeds 0-4)
+
+Recomputed from the existing n=5 runs in `results/round3_conv4.json`
+(seed 0 in `runs`, seeds 1-4 in `per_seed_runs`; no new runs, no
+re-roll): for each seed, the difference `gdn-conv4-1L` − `gdn-conv4-2L`
+was taken first, then averaged over the 5 paired differences
+(mean ± SE, SE = sample SD / √5). Accuracy differences are in
+percentage points; a negative value means 2L scored higher on that seed
+average.
+
+| Difference (1L − 2L) | n | Final train loss | p=8 | p=12 | p=16 | p=24 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| paired-seed mean ± SE | 5 | −0.0009 ± 0.0143 | −0.08 ± 0.46 | +0.98 ± 2.41 | +0.12 ± 3.04 | −0.82 ± 4.10 |
+
+- **No paired 1L-vs-2L difference is distinguishable from zero.** Every
+  mean difference is smaller in magnitude than its own SE, at every
+  length and for final train loss. The unpaired n=5 aggregates already
+  suggested the two models overlap; the paired analysis, which removes
+  per-seed difficulty shared by both models, confirms there is no
+  detectable mean advantage for the second layer at this scale.
+- The per-seed differences swing widely (p=24: −13.67 pt on seed 0 to
+  +10.94 pt on seed 2), so the null mean is an average of large,
+  sign-changing seed effects, not evidence that the two models behave
+  identically on any given seed.
+
 ---
 
 ## 📈 Sequence-length sweep CLI and CSV dataset
