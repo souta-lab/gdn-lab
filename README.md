@@ -282,12 +282,54 @@ seed 0, same held-out batch of 512) with and without the convolutions:
 | GDN (conv4) | 63,016 | 2.6181 | **22.46%** |
 
 The no-conv row reproduces the round-1 headline exactly, so the comparison
-is apples-to-apples. The convolutions cost only 960 extra parameters
-(+1.5%) and buy +5.86 pt held-out accuracy at this budget — the first
-round-2 candidate that moves the needle at all — but 22.46% is still far
-from solving 8-pair recall, so the plateau reading stands: short convs
-help the learned addressing, they do not replace whatever the second
-attention layer provides. One seed, one small configuration, as usual.
+is apples-to-apples. On seed 0 alone, the convolutions cost only 960 extra
+parameters (+1.5%) and buy +5.86 pt held-out accuracy at 400 steps — the
+first round-2 candidate that moves the needle at all — which initially looked
+like a modest bump.
+
+### Kernel-width × multi-seed follow-up (`k ∈ {2, 4, 8}`, seeds 0, 1, 2)
+
+Replicating `scripts/conv_probe.py` across kernel widths `k ∈ {2, 4, 8}` and
+fixed seeds `{0, 1, 2}` under the identical 400-step protocol (1 layer,
+`d_model=64`, `heads=4`, `n_pairs=8`, batch 64, AdamW lr 3e-3, held-out 512
+examples at `seed+1`, CPU 1 thread, `torch.use_deterministic_algorithms(True)`)
+shows that seed 0 was unusually slow to break out of the plateau:
+
+```bash
+for k in 2 4 8; do
+  for s in 0 1 2; do
+    .venv/bin/python scripts/conv_probe.py --conv-kernel-size $k --seed $s
+  done
+done
+```
+
+Mean ± SE over the three seeds (SE = sample SD / √3; paired Δ is
+`conv_k − no_conv` on each seed):
+
+| Model | Params | Seed 0 | Seed 1 | Seed 2 | Final loss (mean ± SE) | Held-out (mean ± SE) | Δ vs no conv (pt) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| GDN (no conv) | 62,056 | 16.60% | 15.82% | 17.38% | 2.8716 ± 0.0882 | 16.60% ± 0.45 | — |
+| GDN (conv2) | 62,632 | 26.37% | 19.92% | 89.84% | 1.9766 ± 0.7055 | **45.38% ± 22.31** | +28.78 ± 21.90 |
+| GDN (conv4) | 63,016 | 22.46% | 62.11% | 92.77% | 1.4719 ± 0.6528 | **59.11% ± 20.35** | +42.51 ± 20.16 |
+| GDN (conv8) | 63,784 | 28.32% | 88.48% | 66.60% | 1.4148 ± 0.6143 | **61.13% ± 17.58** | +44.53 ± 17.75 |
+
+- **Short convs beat plain GDN in all 9/9 runs.** Plain GDN stays locked in
+  the 15.82–17.38% plateau on every seed (`16.60% ± 0.45`), while every
+  `(kernel, seed)` conv run exceeds its paired no-conv baseline (+4.10 to
+  +75.39 pt).
+- **Large SE at 400 steps reflects breakout timing, not failure to learn.**
+  Seed 0 is still leaving the plateau at step 400 across all three widths
+  (22–28%), whereas seeds 1 and 2 already reach 62–93% for `k=4, 8` (and as
+  Round 3 below shows, by 1,200 steps `conv4` solves in-distribution recall
+  to ~99% on every seed).
+- **Kernel-width effect (`k=2 → 4 → 8`).** Mean held-out accuracy rises
+  monotonically with kernel width (`45.38% → 59.11% → 61.13%`): the biggest
+  gain comes from adding even `k=2` (+28.78 pt over plain) and widening to
+  `k=4` (+13.73 pt further, with 2/3 seeds breaking past 60% vs 1/3 for
+  `k=2`). Widening from `k=4` to `k=8` adds only +2.02 pt on average while
+  nearly doubling the conv parameter overhead (+1,728 vs +960 params), and
+  all three widths overlap within their 3-seed SEs at 400 steps. Thus `k=4`
+  (the paper default) already captures almost all of the mean gain here.
 
 ---
 
