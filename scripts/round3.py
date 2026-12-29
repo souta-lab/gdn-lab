@@ -138,7 +138,16 @@ def main() -> None:
         default=None,
         help="optional path to write structured JSON results",
     )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=0,
+        help="training/init seed (default 0, the pre-registered round-3 seed; "
+             "eval generator seeds stay fixed at 1000 + n_pairs)",
+    )
     args = parser.parse_args()
+    global SEED
+    SEED = args.seed
     torch.set_num_threads(1)
     names = list(RUNS) if args.runs == "all" else [n.strip() for n in args.runs.split(",")]
     unknown = [n for n in names if n not in RUNS]

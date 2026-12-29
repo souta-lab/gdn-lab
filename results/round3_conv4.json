@@ -7,7 +7,8 @@
     "device": "cpu",
     "deterministic_algorithms": true,
     "execution": "2 runs executed independently with --runs <name> and torch.set_num_threads(1), in parallel processes",
-    "comparison_source": "results/round3.json (plain GDN rows, base_commit 0460746, same protocol)"
+    "comparison_source": "results/round3.json (plain GDN rows, base_commit 0460746, same protocol)",
+    "multi_seed_followup": "q-hobby-repos-0252: seeds 1 and 2 run 2026-12-29 with the identical protocol via scripts/round3.py --seed {1,2} (training/init seed only; eval generator seeds unchanged at 1000 + n_pairs). Aggregate is mean +/- SE over seeds {0,1,2} (SE = sample SD / sqrt(3))."
   },
   "config": {
     "train_pairs": 8,
@@ -87,5 +88,180 @@
       },
       "plain_gdn_ref": "gdn-2L"
     }
-  ]
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "per_seed_runs": {
+    "1": [
+      {
+        "name": "gdn-conv4-1L",
+        "block": "gdn",
+        "conv_kernel_size": 4,
+        "params": 65064,
+        "layers": 1,
+        "steps": 1200,
+        "loss": 0.015260253101587296,
+        "seconds": 360.59123121300036,
+        "accs": {
+          "8": 0.994140625,
+          "12": 0.96875,
+          "16": 0.908203125,
+          "24": 0.744140625
+        }
+      },
+      {
+        "name": "gdn-conv4-2L",
+        "block": "gdn",
+        "conv_kernel_size": 4,
+        "params": 120688,
+        "layers": 2,
+        "steps": 1200,
+        "loss": 0.009121951647102833,
+        "seconds": 606.5716602410002,
+        "accs": {
+          "8": 1.0,
+          "12": 0.97265625,
+          "16": 0.896484375,
+          "24": 0.744140625
+        }
+      }
+    ],
+    "2": [
+      {
+        "name": "gdn-conv4-1L",
+        "block": "gdn",
+        "conv_kernel_size": 4,
+        "params": 65064,
+        "layers": 1,
+        "steps": 1200,
+        "loss": 0.013829665258526802,
+        "seconds": 353.95507672000076,
+        "accs": {
+          "8": 0.978515625,
+          "12": 0.919921875,
+          "16": 0.8203125,
+          "24": 0.625
+        }
+      },
+      {
+        "name": "gdn-conv4-2L",
+        "block": "gdn",
+        "conv_kernel_size": 4,
+        "params": 120688,
+        "layers": 2,
+        "steps": 1200,
+        "loss": 0.04445064812898636,
+        "seconds": 594.8906992010006,
+        "accs": {
+          "8": 0.9609375,
+          "12": 0.822265625,
+          "16": 0.736328125,
+          "24": 0.515625
+        }
+      }
+    ]
+  },
+  "aggregate": {
+    "gdn-conv4-1L": {
+      "accs": {
+        "8": {
+          "mean": 0.9895833333333334,
+          "se": 0.005562502438357768,
+          "values": [
+            0.99609375,
+            0.994140625,
+            0.978515625
+          ]
+        },
+        "12": {
+          "mean": 0.9388020833333334,
+          "se": 0.015142842903141938,
+          "values": [
+            0.927734375,
+            0.96875,
+            0.919921875
+          ]
+        },
+        "16": {
+          "mean": 0.853515625,
+          "se": 0.02755221871028493,
+          "values": [
+            0.83203125,
+            0.908203125,
+            0.8203125
+          ]
+        },
+        "24": {
+          "mean": 0.6731770833333334,
+          "se": 0.036230922078063874,
+          "values": [
+            0.650390625,
+            0.744140625,
+            0.625
+          ]
+        }
+      },
+      "loss": {
+        "mean": 0.012471482157707214,
+        "se": 0.002114203260554381,
+        "values": [
+          0.008324528113007545,
+          0.015260253101587296,
+          0.013829665258526802
+        ]
+      }
+    },
+    "gdn-conv4-2L": {
+      "accs": {
+        "8": {
+          "mean": 0.9869791666666666,
+          "se": 0.013020833333333334,
+          "values": [
+            1.0,
+            1.0,
+            0.9609375
+          ]
+        },
+        "12": {
+          "mean": 0.9225260416666666,
+          "se": 0.050130208333333336,
+          "values": [
+            0.97265625,
+            0.97265625,
+            0.822265625
+          ]
+        },
+        "16": {
+          "mean": 0.8567708333333334,
+          "se": 0.061374274921817365,
+          "values": [
+            0.9375,
+            0.896484375,
+            0.736328125
+          ]
+        },
+        "24": {
+          "mean": 0.6822916666666666,
+          "se": 0.084251432633663,
+          "values": [
+            0.787109375,
+            0.744140625,
+            0.515625
+          ]
+        }
+      },
+      "loss": {
+        "mean": 0.01874867167013387,
+        "se": 0.012985114566114113,
+        "values": [
+          0.002673415234312415,
+          0.009121951647102833,
+          0.04445064812898636
+        ]
+      }
+    }
+  }
 }
