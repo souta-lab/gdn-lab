@@ -931,12 +931,59 @@ lengths:
   (loss 3.0603, `p=32` 7.42%). Relative positions accelerate induction
   convergence at short/medium lengths, but at 33-token training sequences
   600 steps remain insufficient for 2-layer attention under all three
-  schemes (a 1,200-step `train_pairs=16` RoPE probe is the natural
-  follow-up).
+  schemes (tested directly at 1,200 steps below).
 - **1-layer attention and plain GDN are unaffected by RoPE.** Across all
   three training lengths, `attn-1L` stays within ±3.5 pt of abs and NoPE in
   every cell, and `gdn-1L`/`gdn-2L` run table-free and reproduce their NoPE
   accuracies identically across all 36 cells.
+
+#### `train_pairs=16` 1,200-step follow-up (`attn-2L`: `abs` / `NoPE` / `RoPE`)
+
+To distinguish a simple 2× step-budget shortfall from an optimization barrier
+at `train_pairs=16` (33 tokens), `attn-2L` was re-run for **1,200 steps**
+under all three position modes with every other hyperparameter fixed
+(`seed=0`, `eval_n=512`, `lr=3e-3`, constant schedule, `batch=64`,
+`d_model=64`, `heads=4`, 1 CPU thread, deterministic algorithms; raw CSV/JSON
+and vs-abs comparisons in `results/length_sweep_attn2L_t16_1200_{abs,nope,rope}.{csv,json}`
+and `results/length_sweep_attn2L_t16_1200_{nope,rope}_vs_abs.csv`):
+
+```bash
+for mode in abs nope rope; do
+  .venv/bin/python scripts/length_sweep.py --pos-mode "$mode" \
+    --runs attn-2L --train-pairs 16 --steps 1200 --seed 0 --eval-n 512 \
+    --csv-out "results/length_sweep_attn2L_t16_1200_${mode}.csv" \
+    --json-out "results/length_sweep_attn2L_t16_1200_${mode}.json"
+done
+```
+
+| Mode | Steps | Params | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `abs` | 600 | 110,432 | 3.0823 | 31.05% | 14.84% | 10.74% | 10.94% | 6.84% | 5.08% |
+| `abs` | 1,200 | 110,432 | 2.8079 | 31.45% | 20.51% | 11.72% | 12.70% | 8.59% | 4.49% |
+| `NoPE` | 600 | 106,272 | 3.0603 | 27.73% | 16.60% | 9.96% | 9.96% | 8.59% | 7.42% |
+| `NoPE` | 1,200 | 106,272 | 2.9435 | 29.88% | 17.38% | 12.50% | 11.33% | 7.42% | 9.18% |
+| `RoPE` | 600 | 106,272 | 3.0405 | 25.59% | 16.41% | 11.33% | 9.96% | 8.59% | 5.86% |
+| `RoPE` | 1,200 | 106,272 | 2.8014 | 29.88% | 19.34% | 13.87% | 11.91% | 11.72% | 7.81% |
+
+- **Verdict: optimization barrier, not a 2× step-budget shortfall.** Doubling
+  the step budget from 600 to 1,200 does not break `attn-2L` out of the
+  unconverged plateau under any of the three position modes. `RoPE` final loss
+  moves only from `3.0405` to `2.8014` (−0.2391), with `p=16` moving from
+  `9.96%` to `11.91%` (+1.95 pt) and `p=32` from `5.86%` to `7.81%` (+1.95 pt).
+  `abs` (`loss 3.0823 → 2.8079`, `p=16 10.94% → 12.70%`) and `NoPE` (`loss
+  3.0603 → 2.9435`, `p=16 9.96% → 11.33%`) stay on the same flat trajectory.
+- **No position scheme separates at 1,200 steps.** Across all six eval lengths,
+  `RoPE − abs` stays within `−1.56` to `+3.32 pt` (`p=16`: `−0.78 pt`), and
+  `NoPE − abs` within `−3.12` to `+4.69 pt` (`p=16`: `−1.37 pt`) — all three
+  remain clustered in the low-accuracy regime, in sharp contrast to
+  `train_pairs=8` (where `RoPE` already converged to 100.00% by 600 steps and
+  `abs` reached 100.00% by 1,200 steps in Round 3) and to `gdn-conv4-1L`
+  (abs, 600 steps: `p=16` 92.77%, `p=32` 60.55%).
+- **Scope caveat.** This rules out "just needs 1,200 steps" under the fixed
+  `seed=0`, `lr=3e-3` constant-schedule configuration; whether much longer
+  budgets (e.g., 2,400–4,000 steps), warmup/schedule tuning, or length
+  curriculum from `train_pairs=4/8` unlocks `train_pairs=16` for `attn-2L`
+  RoPE is a separate question.
 
 ---
 
