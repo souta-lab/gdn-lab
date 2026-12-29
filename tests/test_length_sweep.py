@@ -18,7 +18,10 @@ def test_parse_int_list():
 
 
 def test_run_grid_covers_all_models():
-    assert set(sweep.RUNS) == {"gdn-1L", "attn-1L", "gdn-2L", "attn-2L"}
+    assert set(sweep.RUNS) == {
+        "gdn-1L", "attn-1L", "gdn-2L", "attn-2L",
+        "gdn-conv4-1L", "gdn-conv4-2L",
+    }
     for pairs in sweep.TRAIN_PAIRS + sweep.EVAL_PAIRS:
         assert 1 <= pairs <= sweep.MAX_PAIRS
 
@@ -35,6 +38,26 @@ def test_run_one_tiny_produces_csv_shaped_rows():
         assert row["eval_seq_len"] == 2 * row["eval_pairs"] + 1
         assert 0.0 <= row["accuracy"] <= 1.0
         assert row["eval_seed"] == 1000 + row["eval_pairs"]
+
+
+def test_run_one_conv4_tiny_produces_csv_shaped_rows():
+    rows = sweep.run_one(("gdn-conv4-1L", 4, 2, [4, 8], 16, 0))
+    assert [r["eval_pairs"] for r in rows] == [4, 8]
+    for row in rows:
+        assert list(row) == sweep.CSV_FIELDS
+        assert row["model"] == "gdn-conv4-1L"
+        assert row["block"] == "gdn"
+        assert row["layers"] == 1
+        assert row["pos_emb"] == "abs"
+        assert row["params"] == 66_088
+        assert row["train_seq_len"] == 9
+        assert row["eval_seq_len"] == 2 * row["eval_pairs"] + 1
+        assert 0.0 <= row["accuracy"] <= 1.0
+        assert row["eval_seed"] == 1000 + row["eval_pairs"]
+
+    block_2l, layers_2l = sweep.RUNS["gdn-conv4-2L"]
+    model_2l = sweep.SweepModel(block_2l, layers_2l, seed=0, use_pos_emb=True)
+    assert sum(p.numel() for p in model_2l.parameters()) == 121_712
 
 
 def test_no_pos_emb_drops_position_parameter_and_matches_shape():
@@ -77,6 +100,7 @@ def test_cli_writes_csv_and_json_deterministically(tmp_path):
     assert payload["config"]["seed"] == 0
     assert payload["config"]["pos_emb"] == "abs"
     assert payload["config"]["use_pos_emb"] is True
+    assert payload["config"]["conv_kernel_size"] == {"gdn-1L": 0, "attn-1L": 0}
     assert len(payload["rows"]) == 4
 
 
