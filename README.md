@@ -135,6 +135,7 @@ scripts/
 results/
   bench_chunkwise.json        # CPU recurrent vs chunkwise/WY benchmark measurements
   round3.json                 # machine-readable round-3 measurements and provenance
+  round3_conv4.json           # round-3 follow-up: conv4 GDN rows + deltas vs plain GDN
   length_sweep.csv            # flat CSV dataset (72 rows: 3 train lengths x 4 models x 6 eval lengths)
   length_sweep.json           # JSON sidecar with full sweep config and rows
   length_sweep_nope.csv       # NoPE (--no-pos-emb) control sweep CSV (72 rows, same grid)
@@ -433,6 +434,36 @@ roughly 1.5 to 2.2 pt). One fixed-seed pass, no re-rolls.
   positional table, this round measures length generalization under untrained
   tail positions rather than RoPE or no-position-embedding (NoPE) setups; a
   NoPE or relative-position control is left for a future round.
+
+### Round 3 follow-up: conv4 GDN (same protocol)
+
+Adding the paper's short depthwise convolutions (kernel 4 on q/k/v) to the
+GDN blocks, with every other round-3 setting unchanged (train 8 pairs,
+1,200 steps, seed 0, eval 512 examples at 8/12/16/24 pairs; raw numbers and
+provenance in `results/round3_conv4.json`, base commit `7e30fd1`), changes
+the picture completely:
+
+| Model | Params | Final train loss | p=8 (17 tok) | p=12 (25 tok) | p=16 (33 tok) | p=24 (49 tok) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gdn-conv4-1L` | 65,064 | 0.0083 | **99.61%** | **92.77%** | **83.20%** | **65.04%** |
+| `gdn-conv4-2L` | 120,688 | 0.0027 | **100.00%** | **97.27%** | **93.75%** | **78.71%** |
+
+- **At the 1,200-step round-3 budget the convolutions solve the task the
+  plain GDN plateaued on.** The 400-step conv probe above only reached
+  22.46%; at 1,200 steps `gdn-conv4-1L` reaches 99.61% in-distribution,
+  versus 17.19% for plain `gdn-1L` (+82.42 pt). The convolutions cost
+  960 parameters per layer (+1.5% at 1 layer).
+- **The conv gain shrinks in absolute points as eval length grows, but
+  stays enormous at every length.** For 1 layer the delta over plain GDN is
+  +82.42 pt at 8 pairs, +80.47 pt at 12, +73.05 pt at 16 and +56.25 pt at
+  24; for 2 layers it is +81.84, +85.55, +83.20 and +69.14 pt. So the gain
+  does not grow with length: both conv4 models still decay monotonically
+  past the training length (99.61% → 65.04% at 1 layer), they just start
+  from a solved in-distribution task instead of the plain-GDN plateau.
+- **conv4 GDN also passes 2-layer attention at every length** in this
+  protocol (e.g. 65.04% vs 32.03% at 24 pairs for the 1-layer conv model),
+  reversing the plain-GDN ordering. One seed, one small configuration, and
+  the same untrained-tail-positional caveat as round 3 proper.
 
 ---
 

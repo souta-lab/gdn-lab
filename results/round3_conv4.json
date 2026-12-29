@@ -1,0 +1,91 @@
+{
+  "provenance": {
+    "base_commit": "7e30fd1",
+    "script": "scripts/round3.py",
+    "date": "2026-12-29",
+    "torch_version": "2.16.0+cpu",
+    "device": "cpu",
+    "deterministic_algorithms": true,
+    "execution": "2 runs executed independently with --runs <name> and torch.set_num_threads(1), in parallel processes",
+    "comparison_source": "results/round3.json (plain GDN rows, base_commit 0460746, same protocol)"
+  },
+  "config": {
+    "train_pairs": 8,
+    "train_seq_len": 17,
+    "eval_pairs": [
+      8,
+      12,
+      16,
+      24
+    ],
+    "eval_seq_lens": [
+      17,
+      25,
+      33,
+      49
+    ],
+    "eval_n": 512,
+    "eval_seed_formula": "1000 + n_pairs",
+    "n_keys": 32,
+    "n_values": 32,
+    "chance_accuracy": 0.03125,
+    "seed": 0,
+    "steps": 1200,
+    "batch_size": 64,
+    "lr": 0.003,
+    "schedule": "constant",
+    "d_model": 64,
+    "heads": 4,
+    "max_pairs": 24,
+    "max_positions": 49,
+    "num_threads": 1
+  },
+  "runs": [
+    {
+      "name": "gdn-conv4-1L",
+      "block": "gdn",
+      "conv_kernel_size": 4,
+      "params": 65064,
+      "layers": 1,
+      "steps": 1200,
+      "loss": 0.008324528113007545,
+      "seconds": 173.85989675199926,
+      "accs": {
+        "8": 0.99609375,
+        "12": 0.927734375,
+        "16": 0.83203125,
+        "24": 0.650390625
+      },
+      "delta_vs_plain_gdn": {
+        "8": 0.82421875,
+        "12": 0.8046875,
+        "16": 0.73046875,
+        "24": 0.5625
+      },
+      "plain_gdn_ref": "gdn-1L"
+    },
+    {
+      "name": "gdn-conv4-2L",
+      "block": "gdn",
+      "conv_kernel_size": 4,
+      "params": 120688,
+      "layers": 2,
+      "steps": 1200,
+      "loss": 0.002673415234312415,
+      "seconds": 268.52320826399955,
+      "accs": {
+        "8": 1.0,
+        "12": 0.97265625,
+        "16": 0.9375,
+        "24": 0.787109375
+      },
+      "delta_vs_plain_gdn": {
+        "8": 0.818359375,
+        "12": 0.85546875,
+        "16": 0.83203125,
+        "24": 0.69140625
+      },
+      "plain_gdn_ref": "gdn-2L"
+    }
+  ]
+}
