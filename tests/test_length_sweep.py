@@ -80,6 +80,86 @@ def test_cli_writes_csv_and_json_deterministically(tmp_path):
     assert len(payload["rows"]) == 4
 
 
+def test_rope_mode_drops_table_and_flags_attention_blocks():
+    attn_block, layers = sweep.RUNS["attn-1L"]
+    rope_model = sweep.SweepModel(attn_block, layers, seed=0, pos_mode="rope")
+    nope_model = sweep.SweepModel(attn_block, layers, seed=0, use_pos_emb=False)
+    assert rope_model.position is None
+    assert rope_model.blocks[0].use_rope is True
+    rope_params = sum(p.numel() for p in rope_model.parameters())
+    nope_params = sum(p.numel() for p in nope_model.parameters())
+    assert rope_params == nope_params
+
+
+def test_rope_gdn_block_stays_table_free_without_rotary():
+    gdn_block, layers = sweep.RUNS["gdn-1L"]
+    rope_model = sweep.SweepModel(gdn_block, layers, seed=0, pos_mode="rope")
+    assert rope_model.position is None
+    assert not hasattr(rope_model.blocks[0], "use_rope")
+
+
+def test_apply_rotary_depends_only_on_relative_offset():
+    import torch
+    from gdn_lab.attention import apply_rotary
+
+    torch.manual_seed(0)
+    # The same base vector at every position: only the rotation differs.
+    q = torch.randn(1, 1, 1, 16).expand(1, 1, 8, 16).contiguous()
+    k = torch.randn(1, 1, 1, 16).expand(1, 1, 8, 16).contiguous()
+    qr = apply_rotary(q)
+    kr = apply_rotary(k)
+    # <R_t q, R_s k> must equal <R_{t+d} q, R_{s+d} k> for any shift d.
+    for t, s, d in [(1, 3, 2), (0, 5, 2), (2, 2, 4)]:
+        lhs = (qr[0, 0, t] * kr[0, 0, s]).sum()
+        rhs = (qr[0, 0, t + d] * kr[0, 0, s + d]).sum()
+        assert torch.allclose(lhs, rhs, atol=1e-5)
+    # Position 0 is the identity rotation.
+    assert torch.allclose(qr[0, 0, 0], q[0, 0, 0])
+
+
+def test_cli_rope_and_subset_comparison_csv(tmp_path):
+    abs_csv = tmp_path / "abs.csv"
+    rope_csv = tmp_path / "rope.csv"
+    rope_json = tmp_path / "rope.json"
+    cmp_csv = tmp_path / "cmp.csv"
+    common = [
+        "--train-pairs", "4",
+        "--eval-pairs", "4,8",
+        "--steps", "2",
+        "--eval-n", "16",
+        "--seed", "0",
+    ]
+    # Baseline covers a wider grid (two models) than the rope run (one).
+    sweep.main([*common, "--runs", "gdn-1L,attn-1L",
+                "--csv-out", str(abs_csv)])
+    sweep.main([
+        *common,
+        "--runs", "attn-1L",
+        "--pos-mode", "rope",
+        "--csv-out", str(rope_csv),
+        "--json-out", str(rope_json),
+        "--compare-with", str(abs_csv),
+        "--compare-out", str(cmp_csv),
+        "--compare-subset",
+    ])
+    with rope_csv.open(newline="") as f:
+        rope_rows = list(csv.DictReader(f))
+    assert len(rope_rows) == 2
+    assert all(r["pos_emb"] == "rope" for r in rope_rows)
+    payload = json.loads(rope_json.read_text())
+    assert payload["config"]["pos_mode"] == "rope"
+    assert payload["config"]["pos_emb"] == "rope"
+    with cmp_csv.open(newline="") as f:
+        reader = csv.DictReader(f)
+        assert reader.fieldnames == sweep.compare_csv_fields("rope")
+        cmp_rows = list(reader)
+    assert len(cmp_rows) == 2
+    assert all(r["model"] == "attn-1L" for r in cmp_rows)
+    pos_table_params = (2 * sweep.MAX_PAIRS + 1) * sweep.D_MODEL
+    for row in cmp_rows:
+        assert int(row["abs_params"]) - int(row["rope_params"]) == pos_table_params
+
+
 def test_cli_no_pos_emb_and_comparison_csv(tmp_path):
     abs_csv = tmp_path / "abs.csv"
     nope_csv = tmp_path / "nope.csv"

@@ -30,6 +30,11 @@ Usage:
         --compare-out results/length_sweep_nope_vs_abs.csv
     .venv/bin/python scripts/length_sweep.py --runs gdn-1L,attn-1L \
         --train-pairs 8 --steps 50 --csv-out /tmp/smoke.csv
+    .venv/bin/python scripts/length_sweep.py --pos-mode rope \
+        --runs attn-1L,attn-2L --train-pairs 4 --jobs 2 \
+        --csv-out results/length_sweep_rope_t4.csv \
+        --compare-with results/length_sweep.csv \
+        --compare-out results/length_sweep_rope_t4_vs_abs.csv --compare-subset
 """
 import argparse
 import csv
@@ -78,9 +83,25 @@ COMPARE_CSV_FIELDS = [
     "delta_accuracy", "steps", "seed", "eval_n", "eval_seed",
 ]
 
+POS_MODES = ("abs", "nope", "rope")
+
+
+def compare_csv_fields(other_label: str) -> list[str]:
+    """Comparison CSV fields for a baseline-vs-<other_label> join."""
+    return [
+        field.replace("nope", other_label) for field in COMPARE_CSV_FIELDS
+    ]
+
 
 class SweepModel(nn.Module):
-    """RecallModel shell with optional learned absolute positional table."""
+    """RecallModel shell with a selectable position mode.
+
+    ``abs`` adds the learned absolute positional table, ``nope`` adds no
+    positional signal at all, and ``rope`` drops the table and applies
+    rotary embeddings to the q/k projections of attention blocks (GDN
+    blocks take no rotary; their recurrence is already position-aware
+    through the state, so in rope mode they run table-free like NoPE).
+    """
 
     def __init__(
         self,
@@ -88,18 +109,27 @@ class SweepModel(nn.Module):
         layers: int,
         seed: int = SEED,
         use_pos_emb: bool = True,
+        pos_mode: str | None = None,
     ) -> None:
         super().__init__()
+        if pos_mode is None:
+            pos_mode = "abs" if use_pos_emb else "nope"
+        if pos_mode not in POS_MODES:
+            raise ValueError(f"unknown pos_mode: {pos_mode!r}")
         cfg = RecallConfig(n_pairs=TRAIN_PAIRS[0], seed=seed)
-        self.use_pos_emb = use_pos_emb
+        self.pos_mode = pos_mode
+        self.use_pos_emb = pos_mode == "abs"
         self.embedding = nn.Embedding(cfg.n_keys + cfg.n_values, D_MODEL)
-        if use_pos_emb:
+        if self.use_pos_emb:
             self.position: nn.Parameter | None = nn.Parameter(
                 torch.randn(2 * MAX_PAIRS + 1, D_MODEL) * 0.02)
         else:
             self.register_parameter("position", None)
-        self.blocks = nn.Sequential(
-            *(block(D_MODEL, HEADS) for _ in range(layers)))
+        def make_block() -> nn.Module:
+            if pos_mode == "rope" and block is CausalAttentionBlock:
+                return block(D_MODEL, HEADS, use_rope=True)
+            return block(D_MODEL, HEADS)
+        self.blocks = nn.Sequential(*(make_block() for _ in range(layers)))
         self.norm = nn.LayerNorm(D_MODEL)
         self.head = nn.Linear(D_MODEL, cfg.n_values)
 
@@ -123,15 +153,18 @@ def run_one(job: tuple) -> list[dict]:
     """Train one (model, train_pairs) combination; return CSV rows."""
     if len(job) == 6:
         name, train_pairs, steps, eval_pairs, eval_n, seed = job
-        use_pos_emb = True
-    else:
+        pos_mode = "abs"
+    elif len(job) == 7 and isinstance(job[6], bool):
         name, train_pairs, steps, eval_pairs, eval_n, seed, use_pos_emb = job
+        pos_mode = "abs" if use_pos_emb else "nope"
+    else:
+        name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode = job
     block, layers = RUNS[name]
-    pos_emb = "abs" if use_pos_emb else "none"
+    pos_emb = {"abs": "abs", "nope": "none", "rope": "rope"}[pos_mode]
     torch.set_num_threads(1)
     torch.manual_seed(seed)
     torch.use_deterministic_algorithms(True)
-    model = SweepModel(block, layers, seed=seed, use_pos_emb=use_pos_emb)
+    model = SweepModel(block, layers, seed=seed, pos_mode=pos_mode)
     params = sum(p.numel() for p in model.parameters())
     cfg = RecallConfig(n_pairs=train_pairs, seed=seed)
     generator = torch.Generator().manual_seed(cfg.seed)
@@ -174,8 +207,18 @@ def run_one(job: tuple) -> list[dict]:
     return rows
 
 
-def build_comparison_rows(abs_rows: list[dict], nope_rows: list[dict]) -> list[dict]:
-    """Join absolute-position and NoPE sweep rows on matching run/eval keys."""
+def build_comparison_rows(
+    abs_rows: list[dict],
+    nope_rows: list[dict],
+    other_label: str = "nope",
+    subset: bool = False,
+) -> list[dict]:
+    """Join absolute-position and other-mode sweep rows on run/eval keys.
+
+    With ``subset=True`` the baseline may cover a wider grid; only keys
+    present in the other-mode rows are compared (used for the small
+    train_pairs=4 RoPE sweep against the full-grid baseline CSVs).
+    """
     def key_of(row: dict) -> tuple:
         return (
             row["model"],
@@ -193,6 +236,8 @@ def build_comparison_rows(abs_rows: list[dict], nope_rows: list[dict]) -> list[d
 
     abs_by_key = {key_of(r): r for r in abs_rows}
     nope_by_key = {key_of(r): r for r in nope_rows}
+    if subset:
+        abs_by_key = {k: v for k, v in abs_by_key.items() if k in nope_by_key}
     if set(abs_by_key) != set(nope_by_key):
         missing_abs = sorted(set(nope_by_key) - set(abs_by_key))
         missing_nope = sorted(set(abs_by_key) - set(nope_by_key))
@@ -216,11 +261,11 @@ def build_comparison_rows(abs_rows: list[dict], nope_rows: list[dict]) -> list[d
             "eval_pairs": key[5],
             "eval_seq_len": key[6],
             "abs_params": int(a["params"]),
-            "nope_params": int(n["params"]),
+            f"{other_label}_params": int(n["params"]),
             "abs_final_loss": round(float(a["final_loss"]), 6),
-            "nope_final_loss": round(float(n["final_loss"]), 6),
+            f"{other_label}_final_loss": round(float(n["final_loss"]), 6),
             "abs_accuracy": round(abs_acc, 6),
-            "nope_accuracy": round(nope_acc, 6),
+            f"{other_label}_accuracy": round(nope_acc, 6),
             "delta_accuracy": round(nope_acc - abs_acc, 6),
             "steps": key[7],
             "seed": key[8],
@@ -250,7 +295,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument(
         "--no-pos-emb", action="store_true",
-        help="disable learned absolute positional embeddings (NoPE control)")
+        help="disable learned absolute positional embeddings (NoPE control; "
+             "legacy alias for --pos-mode nope)")
+    parser.add_argument(
+        "--pos-mode", choices=POS_MODES, default=None,
+        help="position mode: abs (learned table, default), nope (none), or "
+             "rope (rotary q/k in attention blocks, no table)")
+    parser.add_argument(
+        "--compare-subset", action="store_true",
+        help="compare only the baseline rows whose keys appear in this run "
+             "(baseline CSV may cover a wider grid)")
     parser.add_argument(
         "--jobs", type=int, default=1,
         help="parallel worker processes (each run still uses 1 torch thread)")
@@ -284,12 +338,15 @@ def main(argv: list[str] | None = None) -> None:
             parser.error(f"n_pairs must be within 1..{MAX_PAIRS}, got {p}")
     if (args.compare_with is None) != (args.compare_out is None):
         parser.error("--compare-with and --compare-out must be provided together")
-    if args.compare_with is not None and not args.no_pos_emb:
-        parser.error("--compare-with requires --no-pos-emb")
+    if args.pos_mode is not None and args.no_pos_emb and args.pos_mode != "nope":
+        parser.error("--no-pos-emb conflicts with --pos-mode " + args.pos_mode)
+    pos_mode = args.pos_mode or ("nope" if args.no_pos_emb else "abs")
+    if args.compare_with is not None and pos_mode == "abs":
+        parser.error("--compare-with requires a non-abs --pos-mode")
 
-    use_pos_emb = not args.no_pos_emb
-    pos_emb = "abs" if use_pos_emb else "none"
-    jobs = [(name, tp, args.steps, args.eval_pairs, args.eval_n, args.seed, use_pos_emb)
+    use_pos_emb = pos_mode == "abs"
+    pos_emb = {"abs": "abs", "nope": "none", "rope": "rope"}[pos_mode]
+    jobs = [(name, tp, args.steps, args.eval_pairs, args.eval_n, args.seed, pos_mode)
             for tp in args.train_pairs for name in names]
     if args.jobs > 1:
         # Longest runs first so stragglers do not stretch parallel wall time.
@@ -318,10 +375,11 @@ def main(argv: list[str] | None = None) -> None:
     if args.compare_with is not None and args.compare_out is not None:
         with args.compare_with.open(newline="") as f:
             abs_rows = list(csv.DictReader(f))
-        compared = build_comparison_rows(abs_rows, rows)
+        compared = build_comparison_rows(
+            abs_rows, rows, other_label=pos_mode, subset=args.compare_subset)
         args.compare_out.parent.mkdir(parents=True, exist_ok=True)
         with args.compare_out.open("w", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=COMPARE_CSV_FIELDS)
+            writer = csv.DictWriter(f, fieldnames=compare_csv_fields(pos_mode))
             writer.writeheader()
             writer.writerows(compared)
         print(f"wrote {len(compared)} comparison rows to {args.compare_out}", flush=True)
@@ -330,6 +388,7 @@ def main(argv: list[str] | None = None) -> None:
         payload = {
             "config": {
                 "pos_emb": pos_emb,
+                "pos_mode": pos_mode,
                 "use_pos_emb": use_pos_emb,
                 "train_pairs": args.train_pairs,
                 "eval_pairs": args.eval_pairs,
