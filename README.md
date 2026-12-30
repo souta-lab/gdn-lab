@@ -985,6 +985,55 @@ done
   curriculum from `train_pairs=4/8` unlocks `train_pairs=16` for `attn-2L`
   RoPE is a separate question.
 
+#### Barrier dissection: LR schedule vs length curriculum (`attn-2L` RoPE, 1,200 steps)
+
+The two candidate escape routes left open above were run at the **same
+1,200-step budget**, `seed=0`, `eval_n=512`, `lr=3e-3`, `batch=64`
+(raw CSV/JSON in
+`results/length_sweep_attn2L_t16_1200_rope_{warmcos,curric}.{csv,json}`):
+
+- **(a) Warmup + cosine**: `--lr-schedule warmup-cosine --warmup-steps 100`
+  (linear warmup over 100 steps, cosine decay to 0 over the remaining 1,100).
+- **(b) Length curriculum**: `--curriculum-from 8` — constant LR, first 600
+  steps at `train_pairs=8`, then 600 steps at `train_pairs=16` (single data
+  stream, `seed=0` throughout; only `n_pairs` changes at step 600).
+
+```bash
+.venv/bin/python scripts/length_sweep.py --pos-mode rope \
+  --runs attn-2L --train-pairs 16 --steps 1200 --seed 0 --eval-n 512 \
+  --lr-schedule warmup-cosine --warmup-steps 100 \
+  --csv-out results/length_sweep_attn2L_t16_1200_rope_warmcos.csv \
+  --json-out results/length_sweep_attn2L_t16_1200_rope_warmcos.json
+.venv/bin/python scripts/length_sweep.py --pos-mode rope \
+  --runs attn-2L --train-pairs 16 --steps 1200 --seed 0 --eval-n 512 \
+  --curriculum-from 8 \
+  --csv-out results/length_sweep_attn2L_t16_1200_rope_curric.csv \
+  --json-out results/length_sweep_attn2L_t16_1200_rope_curric.json
+```
+
+| Arm | Steps | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| constant (0273 baseline) | 1,200 | 2.8014 | 29.88% | 19.34% | 13.87% | 11.91% | 11.72% | 7.81% |
+| (a) warmup + cosine | 1,200 | 2.7883 | 27.54% | 22.66% | 15.23% | 11.52% | 11.52% | 5.66% |
+| (b) curriculum 8→16 | 1,200 | **0.0011** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **99.22%** | **96.48%** |
+
+- **Verdict: the barrier is a length-entry problem, not an LR-schedule
+  problem.** Warmup + cosine changes nothing material (final loss `2.7883`
+  vs `2.8014` constant; `p=16` `11.52%` vs `11.91%`, −0.39 pt) — the model
+  stays on the same unconverged plateau. The length curriculum breaks the
+  barrier completely within the identical step budget: final loss drops to
+  `0.0011`, accuracy is 100.00% at every eval length up to the trained
+  `p=16`, and it generalizes beyond the training length (`p=24` 99.22%,
+  `p=32` 96.48%). Entering training at the length the model can already
+  solve (`train_pairs=8` converges to 100% — see the sweep above) and only
+  then extending to 16 pairs is sufficient; no extra steps, no schedule
+  tuning.
+- **Scope caveat.** Single seed (`seed=0`), one curriculum shape
+  (8→16, switch at step 600) and one warmup length (100). Whether a 4→16
+  curriculum, a later switch point, or warmup+cosine *combined* with the
+  curriculum changes the picture — and whether the same curriculum unlocks
+  `abs`/`NoPE` at `train_pairs=16` — is not covered here.
+
 ---
 
 ## ⚠️ Limitations
