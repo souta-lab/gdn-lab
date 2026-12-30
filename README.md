@@ -1092,6 +1092,46 @@ done
   whether `abs` extrapolation improves with a different switch point, is
   not covered here.
 
+#### Multi-stage curriculum: does 4→8→16 complete the `NoPE` escape? (1,200 steps)
+
+The open question above is now answered for the multi-stage shape.
+`length_sweep` gained `--curriculum-stages` (equal step spans per stage;
+final stage must equal `--train-pairs`), and `attn-2L` `NoPE` was run as
+**4→8→16** (400 steps per stage) at the **same 1,200-step budget**,
+`seed=0`, `eval_n=512`, `lr=3e-3` constant, `batch=64` (raw CSV/JSON in
+`results/length_sweep_attn2L_t16_1200_nope_curric4816.{csv,json}`):
+
+```bash
+.venv/bin/python scripts/length_sweep.py --pos-mode nope \
+  --runs attn-2L --train-pairs 16 --steps 1200 --seed 0 --eval-n 512 \
+  --curriculum-stages 4,8,16 \
+  --csv-out results/length_sweep_attn2L_t16_1200_nope_curric4816.csv \
+  --json-out results/length_sweep_attn2L_t16_1200_nope_curric4816.json
+```
+
+| Arm | Steps | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `NoPE` constant (baseline) | 1,200 | 2.9435 | 29.88% | 17.38% | 12.50% | 11.33% | 7.42% | 9.18% |
+| `NoPE` curriculum 8→16 | 1,200 | 1.5772 | 86.91% | 64.45% | 53.12% | 40.04% | 30.08% | 26.95% |
+| `NoPE` curriculum 4→8→16 | 1,200 | 1.8355 | **90.43%** | **73.05%** | **57.62%** | **44.14%** | **37.89%** | **27.73%** |
+
+- **Verdict: no — the multi-stage curriculum does not complete the
+  `NoPE` escape.** It improves accuracy at *every* eval length over the
+  single-switch 8→16 arm (`p=16` 40.04% → 44.14%, +4.10 pt; `p=24`
+  30.08% → 37.89%, +7.81 pt; `p=8` 64.45% → 73.05%), so staging the
+  entry helps monotonically — but `p=16` at 44.14% remains nowhere near
+  solved (cf. `abs` 99.80%, `RoPE` 100.00% at the same budget). The
+  partial escape deepens; the barrier is not broken.
+- **Loss caveat.** The 4→8→16 final loss (1.8355) is *higher* than the
+  8→16 arm (1.5772) even though every accuracy is better: the final
+  stage gets only 400 of the 1,200 steps at `train_pairs=16` (vs 600),
+  and final loss is measured on the training length, so the two losses
+  are not directly comparable as solution quality. Accuracy at the
+  trained length is the cleaner cross-arm comparison here.
+- **Scope caveat.** Single seed (`seed=0`), equal spans (400/400/400).
+  Unequal spans (e.g. a longer final stage), or staging combined with a
+  larger step budget, are not covered here.
+
 ---
 
 ## ⚠️ Limitations
