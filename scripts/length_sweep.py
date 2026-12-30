@@ -57,6 +57,7 @@ from gdn_lab.recall import RecallConfig, make_batch
 SEED = 0
 STEPS = 600
 LR = 3e-3
+WARMUP_STEPS = 100
 BATCH = 64
 D_MODEL = 64
 HEADS = 4
@@ -160,11 +161,17 @@ def run_one(job: tuple) -> list[dict]:
     if len(job) == 6:
         name, train_pairs, steps, eval_pairs, eval_n, seed = job
         pos_mode = "abs"
+        lr_schedule, warmup_steps, curriculum_from = "constant", WARMUP_STEPS, None
     elif len(job) == 7 and isinstance(job[6], bool):
         name, train_pairs, steps, eval_pairs, eval_n, seed, use_pos_emb = job
         pos_mode = "abs" if use_pos_emb else "nope"
-    else:
+        lr_schedule, warmup_steps, curriculum_from = "constant", WARMUP_STEPS, None
+    elif len(job) == 7:
         name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode = job
+        lr_schedule, warmup_steps, curriculum_from = "constant", WARMUP_STEPS, None
+    else:
+        (name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode,
+         lr_schedule, warmup_steps, curriculum_from) = job
     block, layers = RUNS[name]
     pos_emb = {"abs": "abs", "nope": "none", "rope": "rope"}[pos_mode]
     torch.set_num_threads(1)
@@ -175,15 +182,39 @@ def run_one(job: tuple) -> list[dict]:
     cfg = RecallConfig(n_pairs=train_pairs, seed=seed)
     generator = torch.Generator().manual_seed(cfg.seed)
     optimizer = torch.optim.AdamW(model.parameters(), lr=LR)
+    scheduler = None
+    if lr_schedule == "warmup-cosine":
+        import math
+
+        def lr_lambda(step: int) -> float:
+            if step < warmup_steps:
+                return (step + 1) / warmup_steps
+            progress = (step - warmup_steps) / max(1, steps - warmup_steps)
+            return 0.5 * (1.0 + math.cos(math.pi * progress))
+
+        scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+    elif lr_schedule != "constant":
+        raise ValueError(f"unknown lr_schedule: {lr_schedule!r}")
+    # Length curriculum: the first half of the step budget trains at
+    # ``curriculum_from`` pairs, the second half at ``train_pairs``. The
+    # data generator is a single stream seeded with cfg.seed throughout;
+    # only n_pairs changes at the switch step.
+    switch_step = steps // 2 if curriculum_from is not None else None
     start = time.perf_counter()
     loss_value = float("nan")
-    for _ in range(steps):
+    for step in range(steps):
+        if switch_step is not None and step == switch_step:
+            cfg = RecallConfig(n_pairs=train_pairs, seed=seed)
+        elif switch_step is not None and step < switch_step:
+            cfg = RecallConfig(n_pairs=curriculum_from, seed=seed)
         model.train()
         tokens, target = make_batch(BATCH, cfg, generator)
         optimizer.zero_grad(set_to_none=True)
         loss = nn.functional.cross_entropy(model(tokens), target)
         loss.backward()
         optimizer.step()
+        if scheduler is not None:
+            scheduler.step()
         loss_value = loss.item()
     elapsed = time.perf_counter() - start
     rows = []
@@ -208,7 +239,9 @@ def run_one(job: tuple) -> list[dict]:
         })
     acc_str = " ".join(
         f"p{r['eval_pairs']}={r['accuracy']:.2%}" for r in rows)
-    print(f"RESULT {name} pos_emb={pos_emb} train_pairs={train_pairs}: params={params:,} "
+    print(f"RESULT {name} pos_emb={pos_emb} train_pairs={train_pairs} "
+          f"lr_schedule={lr_schedule} curriculum_from={curriculum_from}: "
+          f"params={params:,} "
           f"loss={loss_value:.4f} {acc_str} ({elapsed:.0f}s)", flush=True)
     return rows
 
@@ -297,6 +330,16 @@ def main(argv: list[str] | None = None) -> None:
         "--eval-pairs", type=parse_int_list, default=EVAL_PAIRS,
         help="comma-separated eval lengths in pairs (default 4,8,12,16,24,32)")
     parser.add_argument("--steps", type=int, default=STEPS)
+    parser.add_argument(
+        "--lr-schedule", choices=("constant", "warmup-cosine"),
+        default="constant",
+        help="LR schedule: constant (default) or linear warmup "
+             "(--warmup-steps) followed by cosine decay to 0")
+    parser.add_argument("--warmup-steps", type=int, default=WARMUP_STEPS)
+    parser.add_argument(
+        "--curriculum-from", type=int, default=None,
+        help="length curriculum: train the first half of the steps at this "
+             "many pairs, then switch to --train-pairs for the second half")
     parser.add_argument("--eval-n", type=int, default=EVAL_N)
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument(
@@ -352,7 +395,9 @@ def main(argv: list[str] | None = None) -> None:
 
     use_pos_emb = pos_mode == "abs"
     pos_emb = {"abs": "abs", "nope": "none", "rope": "rope"}[pos_mode]
-    jobs = [(name, tp, args.steps, args.eval_pairs, args.eval_n, args.seed, pos_mode)
+    jobs = [(name, tp, args.steps, args.eval_pairs, args.eval_n, args.seed,
+             pos_mode, args.lr_schedule, args.warmup_steps,
+             args.curriculum_from)
             for tp in args.train_pairs for name in names]
     if args.jobs > 1:
         # Longest runs first so stragglers do not stretch parallel wall time.
@@ -404,7 +449,12 @@ def main(argv: list[str] | None = None) -> None:
                 "steps": args.steps,
                 "batch_size": BATCH,
                 "lr": LR,
-                "schedule": "constant",
+                "schedule": args.lr_schedule,
+                "warmup_steps": args.warmup_steps,
+                "curriculum_from_pairs": args.curriculum_from,
+                "curriculum_switch_step": (
+                    args.steps // 2 if args.curriculum_from is not None
+                    else None),
                 "d_model": D_MODEL,
                 "heads": HEADS,
                 "max_pairs": MAX_PAIRS,
