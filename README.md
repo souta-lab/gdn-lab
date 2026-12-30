@@ -1128,9 +1128,37 @@ final stage must equal `--train-pairs`), and `attn-2L` `NoPE` was run as
   and final loss is measured on the training length, so the two losses
   are not directly comparable as solution quality. Accuracy at the
   trained length is the cleaner cross-arm comparison here.
-- **Scope caveat.** Single seed (`seed=0`), equal spans (400/400/400).
-  Unequal spans (e.g. a longer final stage), or staging combined with a
-  larger step budget, are not covered here.
+- **Scope caveat.** Equal spans (400/400/400) only. Unequal spans
+  (e.g. a longer final stage), or staging combined with a larger step
+  budget, are not covered here. The seed question is covered by the
+  follow-up below.
+
+#### Multi-seed follow-up: 4→8→16 across seeds 0, 1, 2 (1,200 steps)
+
+The seed-0 run above was replicated with training/init seeds 1 and 2
+under the identical protocol (only `--seed` changed; eval generator
+seeds unchanged at `1000 + n_pairs`, one run per seed, no re-rolls;
+raw CSV/JSON in
+`results/length_sweep_attn2L_t16_1200_nope_curric4816_seed{1,2}.{csv,json}`).
+Mean ± SE over the three seeds (SE = sample SD / √3):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1.8355 | 90.43% | 73.05% | 57.62% | 44.14% | 37.89% | 27.73% |
+| 1 | 1.7241 | 90.82% | 71.48% | 56.05% | 42.38% | 32.62% | 25.98% |
+| 2 | 2.0100 | 91.41% | 67.97% | 53.71% | 45.90% | 33.20% | 26.95% |
+| **Mean ± SE (n=3)** | **1.8565 ± 0.08** | **90.89% ± 0.28** | **70.83% ± 1.50** | **55.79% ± 1.14** | **44.14% ± 1.02** | **34.57% ± 1.67** | **26.89% ± 0.51** |
+
+- **The headline is seed-robust.** `p=16` stays in a narrow band
+  (42.38–45.90%, sample SD 1.76 pt) across all three seeds, far below
+  solved (`abs` 99.80%, `RoPE` 100.00% at the same budget). The
+  verdict — multi-stage staging plateaus around 44% and does not
+  complete the `NoPE` escape — is not a single-seed artifact.
+- **One nuance.** The seed-to-seed spread at `p=16` (max 3.52 pt) is
+  comparable to the +4.10 pt gap over the single-switch 8→16 arm
+  (seed 0 only), so the "staging beats single-switch" comparison
+  remains a seed-0 observation; what the three seeds firmly establish
+  is the plateau itself.
 
 ---
 
