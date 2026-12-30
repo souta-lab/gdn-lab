@@ -1032,7 +1032,65 @@ The two candidate escape routes left open above were run at the **same
   (8→16, switch at step 600) and one warmup length (100). Whether a 4→16
   curriculum, a later switch point, or warmup+cosine *combined* with the
   curriculum changes the picture — and whether the same curriculum unlocks
-  `abs`/`NoPE` at `train_pairs=16` — is not covered here.
+  `abs`/`NoPE` at `train_pairs=16` — is covered by the follow-up below.
+
+#### Curriculum generality: `abs` / `NoPE` at 8→16, and RoPE at 4→16 (1,200 steps)
+
+The two open questions above were run at the **same 1,200-step budget**,
+`seed=0`, `eval_n=512`, `lr=3e-3` constant, `batch=64` (raw CSV/JSON in
+`results/length_sweep_attn2L_t16_1200_{abs,nope}_curric816.{csv,json}` and
+`results/length_sweep_attn2L_t16_1200_rope_curric416.{csv,json}`):
+
+- **(a) Position-scheme generality**: `--curriculum-from 8` applied to
+  `abs` and `NoPE` (600 steps at `train_pairs=8`, then 600 at 16).
+- **(b) Starting-length sensitivity**: `--curriculum-from 4` applied to
+  `RoPE` (600 steps at `train_pairs=4`, then 600 at 16).
+
+```bash
+for mode in abs nope; do
+  .venv/bin/python scripts/length_sweep.py --pos-mode "$mode" \
+    --runs attn-2L --train-pairs 16 --steps 1200 --seed 0 --eval-n 512 \
+    --curriculum-from 8 \
+    --csv-out "results/length_sweep_attn2L_t16_1200_${mode}_curric816.csv" \
+    --json-out "results/length_sweep_attn2L_t16_1200_${mode}_curric816.json"
+done
+.venv/bin/python scripts/length_sweep.py --pos-mode rope \
+  --runs attn-2L --train-pairs 16 --steps 1200 --seed 0 --eval-n 512 \
+  --curriculum-from 4 \
+  --csv-out results/length_sweep_attn2L_t16_1200_rope_curric416.csv \
+  --json-out results/length_sweep_attn2L_t16_1200_rope_curric416.json
+```
+
+| Arm | Steps | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `abs` constant (baseline) | 1,200 | 2.8079 | 31.45% | 20.51% | 11.72% | 12.70% | 8.59% | 4.49% |
+| `abs` curriculum 8→16 | 1,200 | **0.0739** | **99.80%** | **99.61%** | **95.51%** | **99.80%** | 67.77% | 49.61% |
+| `NoPE` constant (baseline) | 1,200 | 2.9435 | 29.88% | 17.38% | 12.50% | 11.33% | 7.42% | 9.18% |
+| `NoPE` curriculum 8→16 | 1,200 | 1.5772 | 86.91% | 64.45% | 53.12% | 40.04% | 30.08% | 26.95% |
+| `RoPE` curriculum 8→16 | 1,200 | **0.0011** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **99.22%** | **96.48%** |
+| `RoPE` curriculum 4→16 | 1,200 | **0.0005** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **97.66%** | **91.21%** |
+
+- **Verdict (a): the curriculum escape is not position-scheme independent —
+  it is graded by scheme.** `abs` escapes in-distribution: final loss
+  `2.8079 → 0.0739` and `p=16` `12.70% → 99.80%`, but unlike RoPE it does
+  not carry the solution beyond the trained length (`p=24` 67.77%,
+  `p=32` 49.61% vs RoPE's 99.22% / 96.48%). `NoPE` only partially escapes:
+  loss `2.9435 → 1.5772` and `p=16` `11.33% → 40.04%` (+28.71 pt) — a large
+  move off the plateau, but nowhere near solved at the same budget. So the
+  barrier itself (a length-entry problem) is shared across schemes, while
+  the completeness of the curriculum escape depends on the position scheme:
+  full for RoPE, in-distribution-only for `abs`, partial for `NoPE`.
+- **Verdict (b): RoPE is insensitive to the starting length.** Starting
+  the curriculum at `train_pairs=4` instead of 8 changes nothing material:
+  final loss `0.0005` (vs `0.0011` for 8→16), 100.00% at every eval length
+  up to `p=16`, and near-identical extrapolation (`p=24` 97.66%,
+  `p=32` 91.21%). What matters is entering below the barrier length and
+  extending once, not which solvable length the curriculum starts from.
+- **Scope caveat.** Single seed (`seed=0`), switch fixed at step 600
+  (half the budget) for all three arms. Whether a longer second phase or a
+  multi-stage curriculum (e.g. 4→8→16) completes the `NoPE` escape, and
+  whether `abs` extrapolation improves with a different switch point, is
+  not covered here.
 
 ---
 
