@@ -245,3 +245,24 @@ def test_run_one_multi_stage_rejects_bad_stages():
         sweep.run_one(("attn-2L", 16, 6, [16], 16, 0,
                        "nope", "constant", sweep.WARMUP_STEPS, None,
                        (4, 8, 12)))
+
+
+def test_run_one_unequal_stage_spans_tiny():
+    # 6 steps over stages (4, 8, 16) with spans (1, 2, 3).
+    rows = sweep.run_one(("attn-2L", 16, 6, [4, 16], 16, 0,
+                          "nope", "constant", sweep.WARMUP_STEPS, None,
+                          (4, 8, 16), (1, 2, 3)))
+    assert len(rows) == 2
+    assert all(r["steps"] == 6 for r in rows)
+
+
+def test_run_one_unequal_stage_spans_rejects_bad_spans():
+    import pytest
+    with pytest.raises(ValueError):  # sum != steps
+        sweep.run_one(("attn-2L", 16, 6, [16], 16, 0,
+                       "nope", "constant", sweep.WARMUP_STEPS, None,
+                       (4, 8, 16), (1, 2, 2)))
+    with pytest.raises(ValueError):  # wrong count
+        sweep.run_one(("attn-2L", 16, 6, [16], 16, 0,
+                       "nope", "constant", sweep.WARMUP_STEPS, None,
+                       (4, 8, 16), (3, 3)))

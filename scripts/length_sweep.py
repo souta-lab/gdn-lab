@@ -159,6 +159,7 @@ def evaluate(model: nn.Module, n_pairs: int, eval_n: int, seed: int = SEED) -> f
 def run_one(job: tuple) -> list[dict]:
     """Train one (model, train_pairs) combination; return CSV rows."""
     curriculum_stages = None
+    curriculum_stage_spans = None
     if len(job) == 6:
         name, train_pairs, steps, eval_pairs, eval_n, seed = job
         pos_mode = "abs"
@@ -174,6 +175,11 @@ def run_one(job: tuple) -> list[dict]:
         (name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode,
          lr_schedule, warmup_steps, curriculum_from,
          curriculum_stages) = job
+        curriculum_stage_spans = None
+    elif len(job) == 12:
+        (name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode,
+         lr_schedule, warmup_steps, curriculum_from,
+         curriculum_stages, curriculum_stage_spans) = job
     else:
         (name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode,
          lr_schedule, warmup_steps, curriculum_from) = job
@@ -220,9 +226,23 @@ def run_one(job: tuple) -> list[dict]:
             raise ValueError(
                 f"final curriculum stage {stages[-1]} != train_pairs {train_pairs}")
         n_stages = len(stages)
-        stage_spans = [
-            (stages[i], steps * i // n_stages, steps * (i + 1) // n_stages)
-            for i in range(n_stages)]
+        if curriculum_stage_spans is not None:
+            spans = [int(x) for x in curriculum_stage_spans]
+            if len(spans) != n_stages or any(x <= 0 for x in spans):
+                raise ValueError(
+                    f"curriculum_stage_spans must be {n_stages} positive ints: {spans}")
+            if sum(spans) != steps:
+                raise ValueError(
+                    f"curriculum_stage_spans sum {sum(spans)} != steps {steps}")
+            bounds = [0]
+            for x in spans:
+                bounds.append(bounds[-1] + x)
+            stage_spans = [
+                (stages[i], bounds[i], bounds[i + 1]) for i in range(n_stages)]
+        else:
+            stage_spans = [
+                (stages[i], steps * i // n_stages, steps * (i + 1) // n_stages)
+                for i in range(n_stages)]
 
     def pairs_at(step: int) -> int:
         for pairs, lo, hi in stage_spans:
@@ -279,7 +299,7 @@ def run_one(job: tuple) -> list[dict]:
         f"p{r['eval_pairs']}={r['accuracy']:.2%}" for r in rows)
     print(f"RESULT {name} pos_emb={pos_emb} train_pairs={train_pairs} "
           f"lr_schedule={lr_schedule} curriculum_from={curriculum_from} "
-          f"curriculum_stages={curriculum_stages}: "
+          f"curriculum_stages={curriculum_stages} curriculum_stage_spans={curriculum_stage_spans}: "
           f"params={params:,} "
           f"loss={loss_value:.4f} {acc_str} ({elapsed:.0f}s)", flush=True)
     return rows
@@ -357,6 +377,16 @@ def parse_int_list(text: str) -> list[int]:
     return [int(x) for x in text.split(",") if x.strip()]
 
 
+def _stage_span_rows(stages, steps, spans):
+    if spans:
+        bounds = [0]
+        for x in spans:
+            bounds.append(bounds[-1] + x)
+        return [[p, bounds[i], bounds[i + 1]] for i, p in enumerate(stages)]
+    n = len(stages)
+    return [[p, steps * i // n, steps * (i + 1) // n] for i, p in enumerate(stages)]
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -385,6 +415,11 @@ def main(argv: list[str] | None = None) -> None:
              "in pairs (e.g. 4,8,16); the step budget is split into equal "
              "spans, one per stage, and the final stage must equal each "
              "--train-pairs value. Conflicts with --curriculum-from")
+    parser.add_argument(
+        "--curriculum-stage-spans", type=parse_int_list, default=None,
+        help="per-stage step spans for --curriculum-stages (e.g. 200,400,600); "
+             "must have one positive entry per stage and sum to --steps. "
+             "Default: equal spans. Requires --curriculum-stages")
     parser.add_argument("--eval-n", type=int, default=EVAL_N)
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument(
@@ -451,12 +486,21 @@ def main(argv: list[str] | None = None) -> None:
         if any(tp != stages[-1] for tp in args.train_pairs):
             parser.error("--curriculum-stages final stage must equal every "
                          "--train-pairs value")
+    if args.curriculum_stage_spans is not None:
+        if args.curriculum_stages is None:
+            parser.error("--curriculum-stage-spans requires --curriculum-stages")
+        spans = args.curriculum_stage_spans
+        if len(spans) != len(args.curriculum_stages) or any(x <= 0 for x in spans):
+            parser.error("--curriculum-stage-spans must have one positive entry per stage")
+        if sum(spans) != args.steps:
+            parser.error(f"--curriculum-stage-spans sum {sum(spans)} != --steps {args.steps}")
     use_pos_emb = pos_mode == "abs"
     pos_emb = {"abs": "abs", "nope": "none", "rope": "rope"}[pos_mode]
     jobs = [(name, tp, args.steps, args.eval_pairs, args.eval_n, args.seed,
              pos_mode, args.lr_schedule, args.warmup_steps,
              args.curriculum_from,
-             tuple(args.curriculum_stages) if args.curriculum_stages else None)
+             tuple(args.curriculum_stages) if args.curriculum_stages else None,
+             tuple(args.curriculum_stage_spans) if args.curriculum_stage_spans else None)
             for tp in args.train_pairs for name in names]
     if args.jobs > 1:
         # Longest runs first so stragglers do not stretch parallel wall time.
@@ -516,9 +560,8 @@ def main(argv: list[str] | None = None) -> None:
                     else None),
                 "curriculum_stages": args.curriculum_stages,
                 "curriculum_stage_spans": (
-                    [[p, args.steps * i // len(args.curriculum_stages),
-                      args.steps * (i + 1) // len(args.curriculum_stages)]
-                     for i, p in enumerate(args.curriculum_stages)]
+                    _stage_span_rows(args.curriculum_stages, args.steps,
+                                     args.curriculum_stage_spans)
                     if args.curriculum_stages else None),
                 "d_model": D_MODEL,
                 "heads": HEADS,
