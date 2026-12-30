@@ -1132,6 +1132,37 @@ final stage must equal `--train-pairs`), and `attn-2L` `NoPE` was run as
   Unequal spans (e.g. a longer final stage), or staging combined with a
   larger step budget, are not covered here.
 
+#### Unequal spans: does a longer final stage (200/400/600) extend `p=16`? (1,200 steps)
+
+`length_sweep` gained `--curriculum-stage-spans` (one positive span per
+stage, summing to `--steps`; default remains equal spans), and the
+4→8→16 `NoPE` arm was re-run at the **same 1,200-step budget**,
+`seed=0`, `eval_n=512`, `lr=3e-3` constant, `batch=64`, with spans
+**200/400/600** — the final stage at `train_pairs=16` gets 600 steps
+instead of 400 (raw CSV/JSON in
+`results/length_sweep_attn2L_t16_1200_nope_curric4816s200-400-600.{csv,json}`):
+
+```bash
+.venv/bin/python scripts/length_sweep.py --pos-mode nope \
+  --runs attn-2L --train-pairs 16 --steps 1200 --seed 0 --eval-n 512 \
+  --curriculum-stages 4,8,16 --curriculum-stage-spans 200,400,600 \
+  --csv-out results/length_sweep_attn2L_t16_1200_nope_curric4816s200-400-600.csv \
+  --json-out results/length_sweep_attn2L_t16_1200_nope_curric4816s200-400-600.json
+```
+
+| Arm | Spans | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `NoPE` curriculum 4→8→16 | 400/400/400 | 1.8355 | 90.43% | 73.05% | 57.62% | **44.14%** | 37.89% | 27.73% |
+| `NoPE` curriculum 4→8→16 | 200/400/600 | 1.7880 | 91.41% | 72.66% | 53.71% | **43.75%** | 33.20% | 26.56% |
+
+- **Verdict: no — lengthening the final stage does not extend `p=16`.**
+  `p=16` moves 44.14% → 43.75% (−0.39 pt), inside the seed-to-seed
+  spread measured for this arm (42.38–45.90% over seeds 0–2, SD
+  1.76 pt), and most other eval lengths are slightly *worse* despite
+  200 extra steps at the training length. Span allocation within the
+  same 1,200-step budget is not the lever that breaks the `NoPE`
+  barrier; the ~44% plateau stands.
+
 ---
 
 ## ⚠️ Limitations
