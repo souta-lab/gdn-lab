@@ -1269,6 +1269,20 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   is confirmed at multi-seed level, not just in the seed-0 pilot. The
   arm remains far from solved, so the added budget continues to deepen
   the partial escape rather than break the barrier.
+- **Third doubling (seed-0 pilot, 9,600 steps).** Doubling the budget
+  once more to 9,600 steps with equal spans (3200/3200/3200), run once
+  for seed 0 under the same pre-registered protocol (no re-rolls; raw
+  CSV/JSON in `results/length_sweep_attn2L_t16_9600_nope_curric4816_seed0.*`),
+  gave final loss 1.2726 and `p=16` 56.64% (p=4 96.48%, p=8 84.18%,
+  p=12 71.88%, p=24 43.36%, p=32 34.96%). Against the paired 4,800-step
+  seed-0 value of 57.03% (identical eval seeds), Δ = −0.39 pt, which
+  falls inside the pre-registered |Δ| ≤ 2 pt band for "no signal": at
+  seed 0 the budget axis is saturated — a third doubling does not move
+  `p=16` beyond the 4,800-step level. This is a single-seed pilot —
+  the binomial SE at `eval_n=512` is ≈2.2 pt near p≈0.5 — so the Δ is
+  a saturation reading at seed-0 precision, not a confirmed null; per
+  the pre-registered rule, no multi-seed replication at 9,600 steps
+  is queued.
 
 ---
 
