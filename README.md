@@ -1171,8 +1171,11 @@ Mean ± SE over the three seeds (SE = sample SD / √3):
   an option (`conv_kernel_size > 0`) but are off by default, so all headline
   numbers above are without them. Scalar (not per-channel) decay; for
   per-channel gating see Kimi Linear's KDA.
-- **One seed, one small configuration** for the experiment; treat the numbers
-  as a reproducible smoke comparison, not a benchmark verdict.
+- **Mostly one seed, one small configuration.** Experiments use a single
+  seed and one small configuration; the exception is the multi-stage
+  curriculum follow-up above, which was replicated across three seeds
+  (0, 1, 2). Treat the numbers as a reproducible smoke comparison, not a
+  benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
   guaranteed, though runs are seeded and deterministic on a given setup.
 
