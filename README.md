@@ -1086,11 +1086,11 @@ done
   up to `p=16`, and near-identical extrapolation (`p=24` 97.66%,
   `p=32` 91.21%). What matters is entering below the barrier length and
   extending once, not which solvable length the curriculum starts from.
-- **Scope caveat.** Single seed (`seed=0`) for the `RoPE`
-  arms, switch fixed at step 600 (half the budget) for all three arms.
-  The `NoPE` 8→16 arm was later replicated across seeds 0, 1, 2, 3, 4
-  and the `abs` 8→16 arm across seeds 0, 1, 2, 3, 4 — see the
-  follow-ups below. Whether a longer second phase or a
+- **Scope caveat.** Switch fixed at step 600 (half the budget) for
+  all three arms. The `RoPE` 4→16 arm remains single seed
+  (`seed=0`), but the `RoPE` 8→16 arm was later replicated across
+  seeds 0, 1, 2, 3, 4, as were the `NoPE` 8→16 and `abs` 8→16 arms
+  — see the follow-ups below. Whether a longer second phase or a
   multi-stage curriculum (e.g. 4→8→16) completes the `NoPE` escape, and
   whether `abs` extrapolation improves with a different switch point, is
   not covered here.
@@ -1164,6 +1164,41 @@ Mean ± SE over the five seeds (SE = sample SD / √5):
   at the trained length, no carry beyond it — holds for every seed
   that escapes; seed 4 extrapolates at plateau level (8.98% /
   5.66%), as expected for a run that never escaped.
+
+#### Multi-seed follow-up: `RoPE` 8→16 across seeds 0, 1, 2, 3, 4 (1,200 steps)
+
+The `RoPE` 8→16 seed-0 run above was replicated with training/init
+seeds 1, 2, 3 and 4 under the identical protocol (only `--seed`
+changed; eval generator seeds unchanged at `1000 + n_pairs`, one run
+per seed, no re-rolls; seed 0 is the original run in
+`results/length_sweep_attn2L_t16_1200_rope_curric.{csv,json}`, the
+replications are in
+`results/length_sweep_attn2L_t16_1200_rope_curric816_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0.0011 | 100.00% | 100.00% | 100.00% | 100.00% | 99.22% | 96.48% |
+| 1 | 0.0009 | 100.00% | 100.00% | 100.00% | 100.00% | 99.41% | 90.43% |
+| 2 | 0.0219 | 100.00% | 100.00% | 100.00% | 100.00% | 98.83% | 90.04% |
+| 3 | 0.0556 | 98.24% | 98.83% | 97.46% | 98.44% | 95.90% | 89.84% |
+| 4 | 0.0013 | 100.00% | 100.00% | 100.00% | 100.00% | 98.63% | 87.11% |
+| **Mean ± SE (n=5)** | **0.0161 ± 0.0107** | **99.65% ± 0.35** | **99.77% ± 0.23** | **99.49% ± 0.51** | **99.69% ± 0.31** | **98.40% ± 0.64** | **90.78% ± 1.54** |
+
+- **All five seeds escape — the RoPE escape is not a single-seed
+  artifact.** Every seed reaches `p=16` 98.44–100.00% (mean 99.69% ±
+  0.31 SE, sample SD 0.70 pt), in contrast to the `abs` arm above,
+  where one of five seeds stayed on the plateau. Final losses stay
+  low for all seeds (0.0009–0.0556); the two higher-loss seeds (2 and
+  3) still solve the trained length, so loss spread does not map to
+  an escape/no-escape split here.
+- **Extrapolation is strong for every seed, but seed 0 was the best
+  extrapolator.** `p=24` averages 98.40% ± 0.64 SE (range
+  95.90–99.41%) and `p=32` 90.78% ± 1.54 SE (range 87.11–96.48%):
+  the carry beyond the trained length holds across seeds, while the
+  single-seed `p=32` figure (96.48%) sits at the top of the range
+  and overstates the typical run by ~5.7 pt. With this follow-up,
+  all three 8→16 arms (`abs`, `NoPE`, `RoPE`) are at five seeds.
 
 #### Multi-stage curriculum: does 4→8→16 complete the `NoPE` escape? (1,200 steps)
 
@@ -1256,8 +1291,9 @@ Mean ± SE over the five seeds (SE = sample SD / √5):
   with the conv4 1L/2L arms extended to five), the conv4 NoPE follow-up
   (three seeds), the `NoPE` curriculum 8→16 follow-up (five seeds,
   0, 1, 2, 3, 4), the multi-stage curriculum follow-up (five seeds,
-  0, 1, 2, 3, 4), and the `abs` curriculum 8→16 follow-up (five seeds,
-  0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
+  0, 1, 2, 3, 4), the `abs` curriculum 8→16 follow-up (five seeds,
+  0, 1, 2, 3, 4), and the `RoPE` curriculum 8→16 follow-up (five
+  seeds, 0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
   benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
   guaranteed, though runs are seeded and deterministic on a given setup.
