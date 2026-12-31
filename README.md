@@ -980,10 +980,18 @@ done
   `abs` reached 100.00% by 1,200 steps in Round 3) and to `gdn-conv4-1L`
   (abs, 600 steps: `p=16` 92.77%, `p=32` 60.55%).
 - **Scope caveat.** This rules out "just needs 1,200 steps" under the fixed
-  `seed=0`, `lr=3e-3` constant-schedule configuration; whether much longer
-  budgets (e.g., 2,400–4,000 steps), warmup/schedule tuning, or length
-  curriculum from `train_pairs=4/8` unlocks `train_pairs=16` for `attn-2L`
-  RoPE is a separate question.
+  `seed=0`, `lr=3e-3` constant-schedule configuration. The routes left open
+  at the time are covered by the follow-ups below: warmup + cosine changes
+  nothing material and a length curriculum from `train_pairs=4/8` breaks
+  the barrier completely, both at the same 1,200 steps (barrier dissection
+  and curriculum generality below). A much longer budget for this direct
+  (non-curriculum) RoPE arm itself was not run; the budget axis was
+  instead explored on the `NoPE` 4→8→16 curriculum arm, where doublings
+  to 2,400 and 4,800 steps move the plateau modestly but a third doubling
+  to 9,600 steps saturates at seed 0 (Δ −0.39 pt vs the paired 4,800-step
+  seed-0 run, inside the pre-registered no-signal band; see the budget
+  follow-up and Limitations below). "Just try 2,400–4,000 steps" is
+  therefore no longer the open frontier this caveat originally implied.
 
 #### Barrier dissection: LR schedule vs length curriculum (`attn-2L` RoPE, 1,200 steps)
 
