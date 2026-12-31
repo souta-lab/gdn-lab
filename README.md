@@ -1113,8 +1113,11 @@ done
 The `NoPE` 8→16 seed-0 run above was replicated with training/init
 seeds 1, 2, 3 and 4 under the identical protocol (only `--seed`
 changed; eval generator seeds unchanged at `1000 + n_pairs`, one run
-per seed, no re-rolls). Mean ± SE over the five seeds
-(SE = sample SD / √5):
+per seed, no re-rolls; seed 0 is the original run in
+`results/length_sweep_attn2L_t16_1200_nope_curric816.{csv,json}`, the
+replications are in
+`results/length_sweep_attn2L_t16_1200_nope_curric816_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
 
 | Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
