@@ -1065,7 +1065,7 @@ done
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `abs` constant (baseline) | 1,200 | 2.8079 | 31.45% | 20.51% | 11.72% | 12.70% | 8.59% | 4.49% |
 | `abs` curriculum 8→16 | 1,200 | **0.0739** | **99.80%** | **99.61%** | **95.51%** | **99.80%** | 67.77% | 49.61% |
-| `NoPE` constant (baseline) | 1,200 | 2.9435 | 29.88% | 17.38% | 12.50% | 11.33% | 7.42% | 9.18% |
+| `NoPE` constant (baseline; mean ± SE, n=5) | 1,200 | 2.9475 ± 0.0191 | 27.11% ± 0.86 | 16.68% ± 0.40 | 12.62% ± 0.58 | 11.17% ± 0.91 | 8.87% ± 0.66 | 7.11% ± 0.61 |
 | `NoPE` curriculum 8→16 | 1,200 | 1.5772 | 86.91% | 64.45% | 53.12% | 40.04% | 30.08% | 26.95% |
 | `RoPE` curriculum 8→16 | 1,200 | **0.0011** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **99.22%** | **96.48%** |
 | `RoPE` curriculum 4→16 | 1,200 | **0.0005** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **97.66%** | **91.21%** |
@@ -1089,8 +1089,9 @@ done
 - **Scope caveat.** Switch fixed at step 600 (half the budget) for
   all three arms. Every arm in this section was later replicated
   across seeds 0, 1, 2, 3, 4 — the `RoPE` 8→16, `NoPE` 8→16 and
-  `abs` 8→16 arms, and the `RoPE` 4→16 arm — see the follow-ups
-  below. Whether a longer second phase or a
+  `abs` 8→16 arms, and the `RoPE` 4→16 arm — and the `NoPE` constant
+  baseline row above is now also the five-seed mean ± SE — see the
+  follow-ups below. Whether a longer second phase or a
   multi-stage curriculum (e.g. 4→8→16) completes the `NoPE` escape, and
   whether `abs` extrapolation improves with a different switch point, is
   not covered here.
@@ -1164,6 +1165,45 @@ Mean ± SE over the five seeds (SE = sample SD / √5):
   at the trained length, no carry beyond it — holds for every seed
   that escapes; seed 4 extrapolates at plateau level (8.98% /
   5.66%), as expected for a run that never escaped.
+
+#### Multi-seed follow-up: `NoPE` constant-LR baseline across seeds 0, 1, 2, 3, 4 (1,200 steps)
+
+The constant-LR baseline of the curriculum-generality table above was
+replicated with training/init seeds 1, 2, 3 and 4 under the identical
+protocol (only `--seed` changed; `--lr-schedule constant`, eval
+generator seeds unchanged at `1000 + n_pairs`, one run per seed, no
+re-rolls; seed 0 is the original run in
+`results/length_sweep_attn2L_t16_1200_nope.{csv,json}`, the
+replications are in
+`results/length_sweep_attn2L_t16_1200_nope_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 2.9435 | 29.88% | 17.38% | 12.50% | 11.33% | 7.42% | 9.18% |
+| 1 | 2.9561 | 28.12% | 15.43% | 14.06% | 9.38% | 10.55% | 6.25% |
+| 2 | 2.9078 | 25.39% | 17.19% | 13.09% | 14.45% | 10.35% | 6.84% |
+| 3 | 2.9152 | 26.76% | 17.38% | 12.89% | 11.13% | 7.81% | 7.62% |
+| 4 | 3.0150 | 25.39% | 16.02% | 10.55% | 9.57% | 8.20% | 5.66% |
+| **Mean ± SE (n=5)** | **2.9475 ± 0.0191** | **27.11% ± 0.86** | **16.68% ± 0.40** | **12.62% ± 0.58** | **11.17% ± 0.91** | **8.87% ± 0.66** | **7.11% ± 0.61** |
+
+- **No seed escapes — the `NoPE` baseline is a plateau, seed by
+  seed.** All five seeds stay unconverged: final losses
+  2.9078–3.0150 (mean 2.9475 ± 0.0191 SE) and `p=16` 9.38–14.45%
+  (mean 11.17% ± 0.91 SE). The curriculum-generality table's `NoPE`
+  constant row is now this five-seed mean ± SE, so the baseline the
+  `NoPE` curriculum arms are compared against rests on five seeds,
+  as do the curriculum arms themselves.
+- **The contrast with the curriculum arms is not a seed artifact.**
+  The `NoPE` 8→16 curriculum arm averages `p=16` 32.85% ± 3.06 SE
+  across the same five seeds against the constant baseline's
+  11.17% ± 0.91 SE — a gap of +21.68 pt — and the multi-stage
+  4→8→16 arm averages 43.28% ± 1.20 SE. The baseline's tight spread
+  (sample SD 2.04 pt at `p=16`) shows the plateau is the stable
+  outcome of constant-LR training at this length, not a seed-0
+  accident; seed 0 (`p=16` 11.33%) in fact sits almost exactly on
+  the five-seed mean, so the single-seed table neither flattered nor
+  understated this baseline.
 
 #### Multi-seed follow-up: `RoPE` 8→16 across seeds 0, 1, 2, 3, 4 (1,200 steps)
 
@@ -1329,8 +1369,9 @@ Mean ± SE over the five seeds (SE = sample SD / √5):
   0, 1, 2, 3, 4), the multi-stage curriculum follow-up (five seeds,
   0, 1, 2, 3, 4), the `abs` curriculum 8→16 follow-up (five seeds,
   0, 1, 2, 3, 4), the `RoPE` curriculum 8→16 follow-up (five
-  seeds, 0, 1, 2, 3, 4), and the `RoPE` curriculum 4→16 follow-up
-  (five seeds, 0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
+  seeds, 0, 1, 2, 3, 4), the `RoPE` curriculum 4→16 follow-up
+  (five seeds, 0, 1, 2, 3, 4), and the `NoPE` constant-LR baseline
+  follow-up (five seeds, 0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
   benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
   guaranteed, though runs are seeded and deterministic on a given setup.
