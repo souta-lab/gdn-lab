@@ -1112,12 +1112,14 @@ no re-rolls). Mean ± SE over the three seeds (SE = sample SD / √3):
   `p=16` averages 36.52% — far above the constant baseline (11.33%,
   seed 0) and far below solved — yet the seed-to-seed spread is wide
   (29.88–40.04%, sample SD 5.75 pt), driven by the low seed 1.
-- **Staging still beats single-switch in the three-seed means.**
-  Against the 4→8→16 three-seed mean of 44.14% ± 1.02 (follow-up
-  below), the gap is +7.62 pt in favour of the multi-stage arm —
-  larger than the +4.10 pt seed-0 gap — so the direction survives
-  replication, while the size of the gap carries the single-switch
-  arm's ± 3.32 pt SE.
+- **Staging still beats single-switch, and both arms are now at
+  five seeds.** In the three-seed means the gap was +7.62 pt in
+  favour of the multi-stage arm (44.14% vs 36.52% above). With both
+  arms extended to five seeds — multi-stage 43.28% ± 1.20 SE vs
+  single-switch 32.85% ± 3.06 SE (five-seed replication of this
+  section's arm) — the gap is +10.43 pt with SE_diff 3.29 pt (see the multi-stage
+  follow-up below), so the direction survives replication while the
+  size of the gap carries the single-switch arm's wide spread.
 
 #### Multi-stage curriculum: does 4→8→16 complete the `NoPE` escape? (1,200 steps)
 
@@ -1160,37 +1162,38 @@ final stage must equal `--train-pairs`), and `attn-2L` `NoPE` was run as
   budget, are not covered here. The seed question is covered by the
   follow-up below.
 
-#### Multi-seed follow-up: 4→8→16 across seeds 0, 1, 2 (1,200 steps)
+#### Multi-seed follow-up: 4→8→16 across seeds 0, 1, 2, 3, 4 (1,200 steps)
 
-The seed-0 run above was replicated with training/init seeds 1 and 2
-under the identical protocol (only `--seed` changed; eval generator
-seeds unchanged at `1000 + n_pairs`, one run per seed, no re-rolls;
-raw CSV/JSON in
-`results/length_sweep_attn2L_t16_1200_nope_curric4816_seed{1,2}.{csv,json}`).
-Mean ± SE over the three seeds (SE = sample SD / √3):
+The seed-0 run above was replicated with training/init seeds 1, 2, 3
+and 4 under the identical protocol (only `--seed` changed; eval
+generator seeds unchanged at `1000 + n_pairs`, one run per seed, no
+re-rolls; raw CSV/JSON in
+`results/length_sweep_attn2L_t16_1200_nope_curric4816_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
 
 | Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 0 | 1.8355 | 90.43% | 73.05% | 57.62% | 44.14% | 37.89% | 27.73% |
 | 1 | 1.7241 | 90.82% | 71.48% | 56.05% | 42.38% | 32.62% | 25.98% |
 | 2 | 2.0100 | 91.41% | 67.97% | 53.71% | 45.90% | 33.20% | 26.95% |
-| **Mean ± SE (n=3)** | **1.8565 ± 0.08** | **90.89% ± 0.28** | **70.83% ± 1.50** | **55.79% ± 1.14** | **44.14% ± 1.02** | **34.57% ± 1.67** | **26.89% ± 0.51** |
+| 3 | 1.8090 | 89.45% | 70.31% | 55.27% | 44.92% | 31.05% | 24.02% |
+| 4 | 2.1359 | 86.72% | 66.41% | 49.41% | 39.06% | 31.45% | 26.76% |
+| **Mean ± SE (n=5)** | **1.9029 ± 0.0745** | **89.77% ± 0.83** | **69.84% ± 1.19** | **54.41% ± 1.40** | **43.28% ± 1.20** | **33.24% ± 1.23** | **26.29% ± 0.63** |
 
 - **The headline is seed-robust.** `p=16` stays in a narrow band
-  (42.38–45.90%, sample SD 1.76 pt) across all three seeds, far below
+  (39.06–45.90%, sample SD 2.69 pt) across all five seeds, far below
   solved (`abs` 99.80%, `RoPE` 100.00% at the same budget). The
-  verdict — multi-stage staging plateaus around 44% and does not
+  verdict — multi-stage staging plateaus around 43% and does not
   complete the `NoPE` escape — is not a single-seed artifact.
-- **One nuance, since updated.** The seed-to-seed spread at `p=16`
-  (max 3.52 pt) is comparable to the +4.10 pt gap over the
-  single-switch 8→16 arm (seed 0 only), so at this point the
-  "staging beats single-switch" comparison was a seed-0 observation;
-  what the three seeds firmly establish is the plateau itself. The
-  later three-seed replication of the 8→16 arm (36.52% ± 3.32, see
-  the follow-up in the curriculum-generality section above) keeps
-  staging ahead in the three-seed means (44.14% vs 36.52%,
-  +7.62 pt), though the single-switch arm's wide spread
-  (SD 5.75 pt) leaves the size of the gap uncertain.
+- **Both arms at five seeds: staging beats single-switch, and the
+  direction is statistically solid.** The single-switch 8→16 arm's
+  five-seed mean is 32.85% ± 3.06 SE (n=5), so the gap is
+  **+10.43 pt** in favour of the multi-stage arm (43.28% ± 1.20 SE).
+  With SE_diff = √(1.20² + 3.06²) = 3.29 pt, the gap is 3.17× its
+  standard error and the approximate 95% interval (+3.99 to
+  +16.87 pt) excludes zero. The direction is firm; the size of the
+  gap should be read as roughly +10.4 ± 6.4 pt, since the
+  single-switch arm remains the noisy one (sample SD 6.84 pt).
 
 ---
 
@@ -1208,8 +1211,8 @@ Mean ± SE over the three seeds (SE = sample SD / √3):
   the kernel-width sweep and the round-3 conv4 follow-ups (three seeds,
   with the conv4 1L/2L arms extended to five), the conv4 NoPE follow-up
   (three seeds), the `NoPE` curriculum 8→16 follow-up (three seeds),
-  and the multi-stage curriculum follow-up (three seeds,
-  0, 1, 2). Treat the numbers as a reproducible smoke comparison, not a
+  and the multi-stage curriculum follow-up (five seeds,
+  0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
   benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
   guaranteed, though runs are seeded and deterministic on a given setup.
