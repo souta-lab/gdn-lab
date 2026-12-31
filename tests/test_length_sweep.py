@@ -224,3 +224,24 @@ def test_cli_no_pos_emb_and_comparison_csv(tmp_path):
         assert int(row["abs_params"]) - int(row["nope_params"]) == pos_table_params
         expected_delta = round(float(row["nope_accuracy"]) - float(row["abs_accuracy"]), 6)
         assert float(row["delta_accuracy"]) == expected_delta
+
+
+def test_run_one_multi_stage_curriculum_tiny():
+    # 6 steps over stages (4, 8, 16): equal spans of 2 steps each.
+    rows = sweep.run_one(("attn-2L", 16, 6, [4, 16], 16, 0,
+                          "nope", "constant", sweep.WARMUP_STEPS, None,
+                          (4, 8, 16)))
+    assert len(rows) == 2
+    assert all(r["train_pairs"] == 16 and r["steps"] == 6 for r in rows)
+
+
+def test_run_one_multi_stage_rejects_bad_stages():
+    import pytest
+    with pytest.raises(ValueError):
+        sweep.run_one(("attn-2L", 16, 6, [16], 16, 0,
+                       "nope", "constant", sweep.WARMUP_STEPS, None,
+                       (8, 4, 16)))
+    with pytest.raises(ValueError):
+        sweep.run_one(("attn-2L", 16, 6, [16], 16, 0,
+                       "nope", "constant", sweep.WARMUP_STEPS, None,
+                       (4, 8, 12)))

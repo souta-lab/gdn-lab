@@ -158,6 +158,7 @@ def evaluate(model: nn.Module, n_pairs: int, eval_n: int, seed: int = SEED) -> f
 
 def run_one(job: tuple) -> list[dict]:
     """Train one (model, train_pairs) combination; return CSV rows."""
+    curriculum_stages = None
     if len(job) == 6:
         name, train_pairs, steps, eval_pairs, eval_n, seed = job
         pos_mode = "abs"
@@ -169,6 +170,10 @@ def run_one(job: tuple) -> list[dict]:
     elif len(job) == 7:
         name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode = job
         lr_schedule, warmup_steps, curriculum_from = "constant", WARMUP_STEPS, None
+    elif len(job) == 11:
+        (name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode,
+         lr_schedule, warmup_steps, curriculum_from,
+         curriculum_stages) = job
     else:
         (name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode,
          lr_schedule, warmup_steps, curriculum_from) = job
@@ -200,10 +205,43 @@ def run_one(job: tuple) -> list[dict]:
     # data generator is a single stream seeded with cfg.seed throughout;
     # only n_pairs changes at the switch step.
     switch_step = steps // 2 if curriculum_from is not None else None
+    # Multi-stage curriculum (``curriculum_stages``, e.g. (4, 8, 16)): the
+    # step budget is split into equal spans, one per stage, in order. The
+    # final stage must be ``train_pairs``. Mutually exclusive with the
+    # single-switch ``curriculum_from`` form.
+    stage_spans: list[tuple[int, int, int]] = []
+    if curriculum_stages is not None:
+        if curriculum_from is not None:
+            raise ValueError("curriculum_stages conflicts with curriculum_from")
+        stages = [int(x) for x in curriculum_stages]
+        if len(stages) < 2 or any(b <= a for a, b in zip(stages, stages[1:])):
+            raise ValueError(f"curriculum_stages must be strictly increasing: {stages}")
+        if stages[-1] != train_pairs:
+            raise ValueError(
+                f"final curriculum stage {stages[-1]} != train_pairs {train_pairs}")
+        n_stages = len(stages)
+        stage_spans = [
+            (stages[i], steps * i // n_stages, steps * (i + 1) // n_stages)
+            for i in range(n_stages)]
+
+    def pairs_at(step: int) -> int:
+        for pairs, lo, hi in stage_spans:
+            if lo <= step < hi:
+                return pairs
+        return train_pairs
+
+    if stage_spans:
+        cfg = RecallConfig(n_pairs=stage_spans[0][0], seed=seed)
     start = time.perf_counter()
     loss_value = float("nan")
+    current_pairs = stage_spans[0][0] if stage_spans else train_pairs
     for step in range(steps):
-        if switch_step is not None and step == switch_step:
+        if stage_spans:
+            wanted = pairs_at(step)
+            if wanted != current_pairs:
+                cfg = RecallConfig(n_pairs=wanted, seed=seed)
+                current_pairs = wanted
+        elif switch_step is not None and step == switch_step:
             cfg = RecallConfig(n_pairs=train_pairs, seed=seed)
         elif switch_step is not None and step < switch_step:
             cfg = RecallConfig(n_pairs=curriculum_from, seed=seed)
@@ -240,7 +278,8 @@ def run_one(job: tuple) -> list[dict]:
     acc_str = " ".join(
         f"p{r['eval_pairs']}={r['accuracy']:.2%}" for r in rows)
     print(f"RESULT {name} pos_emb={pos_emb} train_pairs={train_pairs} "
-          f"lr_schedule={lr_schedule} curriculum_from={curriculum_from}: "
+          f"lr_schedule={lr_schedule} curriculum_from={curriculum_from} "
+          f"curriculum_stages={curriculum_stages}: "
           f"params={params:,} "
           f"loss={loss_value:.4f} {acc_str} ({elapsed:.0f}s)", flush=True)
     return rows
@@ -340,6 +379,12 @@ def main(argv: list[str] | None = None) -> None:
         "--curriculum-from", type=int, default=None,
         help="length curriculum: train the first half of the steps at this "
              "many pairs, then switch to --train-pairs for the second half")
+    parser.add_argument(
+        "--curriculum-stages", type=parse_int_list, default=None,
+        help="multi-stage length curriculum: comma-separated stage lengths "
+             "in pairs (e.g. 4,8,16); the step budget is split into equal "
+             "spans, one per stage, and the final stage must equal each "
+             "--train-pairs value. Conflicts with --curriculum-from")
     parser.add_argument("--eval-n", type=int, default=EVAL_N)
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument(
@@ -393,11 +438,25 @@ def main(argv: list[str] | None = None) -> None:
     if args.compare_with is not None and pos_mode == "abs":
         parser.error("--compare-with requires a non-abs --pos-mode")
 
+    if args.curriculum_stages is not None:
+        if args.curriculum_from is not None:
+            parser.error("--curriculum-stages conflicts with --curriculum-from")
+        stages = args.curriculum_stages
+        if len(stages) < 2 or any(
+                b <= a for a, b in zip(stages, stages[1:])):
+            parser.error("--curriculum-stages must be strictly increasing")
+        for p in stages:
+            if not 1 <= p <= MAX_PAIRS:
+                parser.error(f"curriculum stage must be within 1..{MAX_PAIRS}, got {p}")
+        if any(tp != stages[-1] for tp in args.train_pairs):
+            parser.error("--curriculum-stages final stage must equal every "
+                         "--train-pairs value")
     use_pos_emb = pos_mode == "abs"
     pos_emb = {"abs": "abs", "nope": "none", "rope": "rope"}[pos_mode]
     jobs = [(name, tp, args.steps, args.eval_pairs, args.eval_n, args.seed,
              pos_mode, args.lr_schedule, args.warmup_steps,
-             args.curriculum_from)
+             args.curriculum_from,
+             tuple(args.curriculum_stages) if args.curriculum_stages else None)
             for tp in args.train_pairs for name in names]
     if args.jobs > 1:
         # Longest runs first so stragglers do not stretch parallel wall time.
@@ -455,6 +514,12 @@ def main(argv: list[str] | None = None) -> None:
                 "curriculum_switch_step": (
                     args.steps // 2 if args.curriculum_from is not None
                     else None),
+                "curriculum_stages": args.curriculum_stages,
+                "curriculum_stage_spans": (
+                    [[p, args.steps * i // len(args.curriculum_stages),
+                      args.steps * (i + 1) // len(args.curriculum_stages)]
+                     for i, p in enumerate(args.curriculum_stages)]
+                    if args.curriculum_stages else None),
                 "d_model": D_MODEL,
                 "heads": HEADS,
                 "max_pairs": MAX_PAIRS,
