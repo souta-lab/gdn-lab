@@ -1302,8 +1302,17 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   (three seeds), the `NoPE` curriculum 8→16 follow-up (five seeds,
   0, 1, 2, 3, 4), the multi-stage curriculum follow-up (five seeds,
   0, 1, 2, 3, 4), and the 2,400-step and 4,800-step multi-stage
-  budget follow-ups (five seeds, 0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
+  budget follow-ups (five seeds, 0, 1, 2, 3, 4). The 9,600-step budget
+  follow-up is a seed-0 pilot only. Treat the numbers as a reproducible smoke comparison, not a
   benchmark verdict.
+- **Budget axis saturated at seed 0.** A third budget doubling (9,600
+  steps, seed-0 pilot) gave `p=16` 56.64% vs the paired 4,800-step
+  seed-0 value of 57.03% (Δ −0.39 pt), inside the pre-registered
+  |Δ| ≤ 2 pt no-signal band: more steps alone should not be expected to
+  move the `NoPE` 4→8→16 plateau beyond the 4,800-step level. This is a
+  saturation reading at seed-0 precision, not a confirmed null, and per
+  the pre-registered rule no multi-seed replication at 9,600 steps is
+  queued.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
   guaranteed, though runs are seeded and deterministic on a given setup.
 
