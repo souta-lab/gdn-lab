@@ -1086,10 +1086,10 @@ done
   up to `p=16`, and near-identical extrapolation (`p=24` 97.66%,
   `p=32` 91.21%). What matters is entering below the barrier length and
   extending once, not which solvable length the curriculum starts from.
-- **Scope caveat.** Single seed (`seed=0`) for the `abs` and `RoPE`
-  arms, switch fixed at step 600 (half the budget) for all three arms.
+- **Scope caveat.** Single seed (`seed=0`) for the `abs`
+  arm, switch fixed at step 600 (half the budget) for all three arms.
   The `NoPE` 8→16 arm was later replicated across seeds 0, 1, 2, 3, 4
-  — see the follow-up below. Whether a longer second phase or a
+  and the `RoPE` 8→16 arm across seeds 0, 1, 2 — see the follow-ups below. Whether a longer second phase or a
   multi-stage curriculum (e.g. 4→8→16) completes the `NoPE` escape, and
   whether `abs` extrapolation improves with a different switch point, is
   not covered here.
@@ -1127,6 +1127,36 @@ per seed, no re-rolls). Mean ± SE over the five seeds
   section's arm) — the gap is +10.43 pt with SE_diff 3.29 pt (see the multi-stage
   follow-up below), so the direction survives replication while the
   size of the gap carries the single-switch arm's wide spread.
+
+#### Multi-seed follow-up: `RoPE` 8→16 across seeds 0, 1, 2 (1,200 steps)
+
+The `RoPE` 8→16 seed-0 run above was replicated with training/init
+seeds 1 and 2 under the identical protocol (only `--seed` changed;
+eval generator seeds unchanged at `1000 + n_pairs`, one run per seed,
+no re-rolls; raw CSV/JSON in
+`results/length_sweep_attn2L_t16_1200_rope_curric816_seed{1,2}.{csv,json}`,
+with the seed-0 original in
+`results/length_sweep_attn2L_t16_1200_rope_curric.{csv,json}`).
+Mean ± SE over the three seeds (SE = sample SD / √3):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0.0011 | 100.00% | 100.00% | 100.00% | 100.00% | 99.22% | 96.48% |
+| 1 | 0.0009 | 100.00% | 100.00% | 100.00% | 100.00% | 99.41% | 90.43% |
+| 2 | 0.0219 | 100.00% | 100.00% | 100.00% | 100.00% | 98.83% | 90.04% |
+| **Mean ± SE (n=3)** | **0.0079 ± 0.0070** | **100.00% ± 0.00** | **100.00% ± 0.00** | **100.00% ± 0.00** | **100.00% ± 0.00** | **99.15% ± 0.17** | **92.32% ± 2.09** |
+
+- **The full escape reproduces exactly.** Every seed scores 100.00%
+  at every eval length up to `p=16`, so the seed-0 result was not a
+  lucky init: at this budget the RoPE curriculum arm is solved
+  in-distribution for all three seeds. Final loss varies
+  (0.0009–0.0219) without moving any in-distribution accuracy.
+- **Extrapolation is high but seed 0 was its best case.** `p=24`
+  stays tight (98.83–99.41%, 99.15% ± 0.17 SE), while `p=32` drops
+  to 90.04–90.43% for seeds 1 and 2 against seed 0's 96.48%
+  (mean 92.32% ± 2.09 SE). The qualitative profile — full escape
+  plus strong carry beyond the trained length — holds across
+  seeds; only the exact `p=32` level is seed-dependent.
 
 #### Multi-stage curriculum: does 4→8→16 complete the `NoPE` escape? (1,200 steps)
 
@@ -1252,7 +1282,8 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   with the conv4 1L/2L arms extended to five), the conv4 NoPE follow-up
   (three seeds), the `NoPE` curriculum 8→16 follow-up (five seeds,
   0, 1, 2, 3, 4), the multi-stage curriculum follow-up (five seeds,
-  0, 1, 2, 3, 4), and the 2,400-step multi-stage budget follow-up
+  0, 1, 2, 3, 4), the `RoPE` curriculum 8→16 follow-up (three seeds,
+  0, 1, 2), and the 2,400-step multi-stage budget follow-up
   (five seeds, 0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
   benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
