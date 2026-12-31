@@ -1088,30 +1088,37 @@ done
   extending once, not which solvable length the curriculum starts from.
 - **Scope caveat.** Single seed (`seed=0`) for the `abs` and `RoPE`
   arms, switch fixed at step 600 (half the budget) for all three arms.
-  The `NoPE` 8→16 arm was later replicated across seeds 0, 1, 2 — see
-  the follow-up below. Whether a longer second phase or a
+  The `NoPE` 8→16 arm was later replicated across seeds 0, 1, 2, 3, 4
+  — see the follow-up below. Whether a longer second phase or a
   multi-stage curriculum (e.g. 4→8→16) completes the `NoPE` escape, and
   whether `abs` extrapolation improves with a different switch point, is
   not covered here.
 
-#### Multi-seed follow-up: `NoPE` 8→16 across seeds 0, 1, 2 (1,200 steps)
+#### Multi-seed follow-up: `NoPE` 8→16 across seeds 0, 1, 2, 3, 4 (1,200 steps)
 
 The `NoPE` 8→16 seed-0 run above was replicated with training/init
-seeds 1 and 2 under the identical protocol (only `--seed` changed;
-eval generator seeds unchanged at `1000 + n_pairs`, one run per seed,
-no re-rolls). Mean ± SE over the three seeds (SE = sample SD / √3):
+seeds 1, 2, 3 and 4 under the identical protocol (only `--seed`
+changed; eval generator seeds unchanged at `1000 + n_pairs`, one run
+per seed, no re-rolls). Mean ± SE over the five seeds
+(SE = sample SD / √5):
 
 | Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 0 | 1.5772 | 86.91% | 64.45% | 53.13% | 40.04% | 30.08% | 26.95% |
 | 1 | 2.4168 | 76.76% | 58.59% | 43.55% | 29.88% | 25.98% | 17.58% |
 | 2 | 2.1900 | 86.33% | 62.50% | 50.39% | 39.65% | 30.08% | 24.02% |
-| **Mean ± SE (n=3)** | **2.0613 ± 0.2508** | **83.33% ± 3.29** | **61.85% ± 1.72** | **49.02% ± 2.85** | **36.52% ± 3.32** | **28.71% ± 1.37** | **22.85% ± 2.77** |
+| 3 | 2.5399 | 64.84% | 45.90% | 34.96% | 24.22% | 20.70% | 17.77% |
+| 4 | 2.0401 | 83.01% | 56.84% | 42.38% | 30.47% | 26.37% | 21.29% |
+| **Mean ± SE (n=5)** | **2.1528 ± 0.1681** | **79.57% ± 4.10** | **57.66% ± 3.24** | **44.88% ± 3.20** | **32.85% ± 3.06** | **26.64% ± 1.72** | **21.52% ± 1.81** |
 
 - **The partial escape holds across seeds, but the arm is noisy.**
-  `p=16` averages 36.52% — far above the constant baseline (11.33%,
+  `p=16` averages 32.85% — far above the constant baseline (11.33%,
   seed 0) and far below solved — yet the seed-to-seed spread is wide
-  (29.88–40.04%, sample SD 5.75 pt), driven by the low seed 1.
+  (24.22–40.04%, sample SD 6.84 pt), driven by the low seeds 1 and 3
+  (29.88% and 24.22%). Extending the replication from three to five
+  seeds lowered the mean by 3.67 pt and widened the SD, so the
+  single-switch arm's seed dependence is, if anything, stronger than
+  the three-seed numbers suggested.
 - **Staging still beats single-switch, and both arms are now at
   five seeds.** In the three-seed means the gap was +7.62 pt in
   favour of the multi-stage arm (44.14% vs 36.52% above). With both
@@ -1210,8 +1217,8 @@ Mean ± SE over the five seeds (SE = sample SD / √5):
   single seed and one small configuration. The multi-seed exceptions are
   the kernel-width sweep and the round-3 conv4 follow-ups (three seeds,
   with the conv4 1L/2L arms extended to five), the conv4 NoPE follow-up
-  (three seeds), the `NoPE` curriculum 8→16 follow-up (three seeds),
-  and the multi-stage curriculum follow-up (five seeds,
+  (three seeds), the `NoPE` curriculum 8→16 follow-up (five seeds,
+  0, 1, 2, 3, 4), and the multi-stage curriculum follow-up (five seeds,
   0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
   benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
