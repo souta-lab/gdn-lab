@@ -1,0 +1,7 @@
+model,block,layers,pos_emb,params,train_pairs,train_seq_len,eval_pairs,eval_seq_len,accuracy,final_loss,steps,train_seconds,seed,eval_n,eval_seed
+attn-2L,attn,2,rope,106272,16,33,4,9,0.251953,2.82091,1200,272.761,3,512,1004
+attn-2L,attn,2,rope,106272,16,33,8,17,0.177734,2.82091,1200,272.761,3,512,1008
+attn-2L,attn,2,rope,106272,16,33,12,25,0.119141,2.82091,1200,272.761,3,512,1012
+attn-2L,attn,2,rope,106272,16,33,16,33,0.136719,2.82091,1200,272.761,3,512,1016
+attn-2L,attn,2,rope,106272,16,33,24,49,0.076172,2.82091,1200,272.761,3,512,1024
+attn-2L,attn,2,rope,106272,16,33,32,65,0.0625,2.82091,1200,272.761,3,512,1032
