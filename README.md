@@ -1086,11 +1086,38 @@ done
   up to `p=16`, and near-identical extrapolation (`p=24` 97.66%,
   `p=32` 91.21%). What matters is entering below the barrier length and
   extending once, not which solvable length the curriculum starts from.
-- **Scope caveat.** Single seed (`seed=0`), switch fixed at step 600
-  (half the budget) for all three arms. Whether a longer second phase or a
+- **Scope caveat.** Single seed (`seed=0`) for the `abs` and `RoPE`
+  arms, switch fixed at step 600 (half the budget) for all three arms.
+  The `NoPE` 8→16 arm was later replicated across seeds 0, 1, 2 — see
+  the follow-up below. Whether a longer second phase or a
   multi-stage curriculum (e.g. 4→8→16) completes the `NoPE` escape, and
   whether `abs` extrapolation improves with a different switch point, is
   not covered here.
+
+#### Multi-seed follow-up: `NoPE` 8→16 across seeds 0, 1, 2 (1,200 steps)
+
+The `NoPE` 8→16 seed-0 run above was replicated with training/init
+seeds 1 and 2 under the identical protocol (only `--seed` changed;
+eval generator seeds unchanged at `1000 + n_pairs`, one run per seed,
+no re-rolls). Mean ± SE over the three seeds (SE = sample SD / √3):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1.5772 | 86.91% | 64.45% | 53.13% | 40.04% | 30.08% | 26.95% |
+| 1 | 2.4168 | 76.76% | 58.59% | 43.55% | 29.88% | 25.98% | 17.58% |
+| 2 | 2.1900 | 86.33% | 62.50% | 50.39% | 39.65% | 30.08% | 24.02% |
+| **Mean ± SE (n=3)** | **2.0613 ± 0.2508** | **83.33% ± 3.29** | **61.85% ± 1.72** | **49.02% ± 2.85** | **36.52% ± 3.32** | **28.71% ± 1.37** | **22.85% ± 2.77** |
+
+- **The partial escape holds across seeds, but the arm is noisy.**
+  `p=16` averages 36.52% — far above the constant baseline (11.33%,
+  seed 0) and far below solved — yet the seed-to-seed spread is wide
+  (29.88–40.04%, sample SD 5.75 pt), driven by the low seed 1.
+- **Staging still beats single-switch in the three-seed means.**
+  Against the 4→8→16 three-seed mean of 44.14% ± 1.02 (follow-up
+  below), the gap is +7.62 pt in favour of the multi-stage arm —
+  larger than the +4.10 pt seed-0 gap — so the direction survives
+  replication, while the size of the gap carries the single-switch
+  arm's ± 3.32 pt SE.
 
 #### Multi-stage curriculum: does 4→8→16 complete the `NoPE` escape? (1,200 steps)
 
@@ -1154,11 +1181,16 @@ Mean ± SE over the three seeds (SE = sample SD / √3):
   solved (`abs` 99.80%, `RoPE` 100.00% at the same budget). The
   verdict — multi-stage staging plateaus around 44% and does not
   complete the `NoPE` escape — is not a single-seed artifact.
-- **One nuance.** The seed-to-seed spread at `p=16` (max 3.52 pt) is
-  comparable to the +4.10 pt gap over the single-switch 8→16 arm
-  (seed 0 only), so the "staging beats single-switch" comparison
-  remains a seed-0 observation; what the three seeds firmly establish
-  is the plateau itself.
+- **One nuance, since updated.** The seed-to-seed spread at `p=16`
+  (max 3.52 pt) is comparable to the +4.10 pt gap over the
+  single-switch 8→16 arm (seed 0 only), so at this point the
+  "staging beats single-switch" comparison was a seed-0 observation;
+  what the three seeds firmly establish is the plateau itself. The
+  later three-seed replication of the 8→16 arm (36.52% ± 3.32, see
+  the follow-up in the curriculum-generality section above) keeps
+  staging ahead in the three-seed means (44.14% vs 36.52%,
+  +7.62 pt), though the single-switch arm's wide spread
+  (SD 5.75 pt) leaves the size of the gap uncertain.
 
 ---
 
@@ -1175,7 +1207,8 @@ Mean ± SE over the three seeds (SE = sample SD / √3):
   single seed and one small configuration. The multi-seed exceptions are
   the kernel-width sweep and the round-3 conv4 follow-ups (three seeds,
   with the conv4 1L/2L arms extended to five), the conv4 NoPE follow-up
-  (three seeds), and the multi-stage curriculum follow-up (three seeds,
+  (three seeds), the `NoPE` curriculum 8→16 follow-up (three seeds),
+  and the multi-stage curriculum follow-up (three seeds,
   0, 1, 2). Treat the numbers as a reproducible smoke comparison, not a
   benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
