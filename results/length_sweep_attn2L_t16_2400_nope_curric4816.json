@@ -1,0 +1,171 @@
+{
+  "config": {
+    "pos_emb": "none",
+    "pos_mode": "nope",
+    "use_pos_emb": false,
+    "train_pairs": [
+      16
+    ],
+    "eval_pairs": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32
+    ],
+    "eval_n": 512,
+    "eval_seed_formula": "1000 + n_pairs",
+    "seed": 0,
+    "steps": 2400,
+    "batch_size": 64,
+    "lr": 0.003,
+    "schedule": "constant",
+    "warmup_steps": 100,
+    "curriculum_from_pairs": null,
+    "curriculum_switch_step": null,
+    "curriculum_stages": [
+      4,
+      8,
+      16
+    ],
+    "curriculum_stage_weights": null,
+    "curriculum_stage_spans": [
+      [
+        4,
+        0,
+        800
+      ],
+      [
+        8,
+        800,
+        1600
+      ],
+      [
+        16,
+        1600,
+        2400
+      ]
+    ],
+    "d_model": 64,
+    "heads": 4,
+    "max_pairs": 32,
+    "num_threads_per_run": 1,
+    "jobs": 1,
+    "torch_version": "2.16.0+cpu",
+    "csv_out": "/home/hatch/workspace/night-queue/qp-hobby0293-1252/results/length_sweep_attn2L_t16_2400_nope_curric4816.csv",
+    "conv_kernel_size": {
+      "attn-2L": 0
+    }
+  },
+  "rows": [
+    {
+      "model": "attn-2L",
+      "block": "attn",
+      "layers": 2,
+      "pos_emb": "none",
+      "params": 106272,
+      "train_pairs": 16,
+      "train_seq_len": 33,
+      "eval_pairs": 4,
+      "eval_seq_len": 9,
+      "accuracy": 0.943359,
+      "final_loss": 1.8546,
+      "steps": 2400,
+      "train_seconds": 174.211,
+      "seed": 0,
+      "eval_n": 512,
+      "eval_seed": 1004
+    },
+    {
+      "model": "attn-2L",
+      "block": "attn",
+      "layers": 2,
+      "pos_emb": "none",
+      "params": 106272,
+      "train_pairs": 16,
+      "train_seq_len": 33,
+      "eval_pairs": 8,
+      "eval_seq_len": 17,
+      "accuracy": 0.835938,
+      "final_loss": 1.8546,
+      "steps": 2400,
+      "train_seconds": 174.211,
+      "seed": 0,
+      "eval_n": 512,
+      "eval_seed": 1008
+    },
+    {
+      "model": "attn-2L",
+      "block": "attn",
+      "layers": 2,
+      "pos_emb": "none",
+      "params": 106272,
+      "train_pairs": 16,
+      "train_seq_len": 33,
+      "eval_pairs": 12,
+      "eval_seq_len": 25,
+      "accuracy": 0.677734,
+      "final_loss": 1.8546,
+      "steps": 2400,
+      "train_seconds": 174.211,
+      "seed": 0,
+      "eval_n": 512,
+      "eval_seed": 1012
+    },
+    {
+      "model": "attn-2L",
+      "block": "attn",
+      "layers": 2,
+      "pos_emb": "none",
+      "params": 106272,
+      "train_pairs": 16,
+      "train_seq_len": 33,
+      "eval_pairs": 16,
+      "eval_seq_len": 33,
+      "accuracy": 0.519531,
+      "final_loss": 1.8546,
+      "steps": 2400,
+      "train_seconds": 174.211,
+      "seed": 0,
+      "eval_n": 512,
+      "eval_seed": 1016
+    },
+    {
+      "model": "attn-2L",
+      "block": "attn",
+      "layers": 2,
+      "pos_emb": "none",
+      "params": 106272,
+      "train_pairs": 16,
+      "train_seq_len": 33,
+      "eval_pairs": 24,
+      "eval_seq_len": 49,
+      "accuracy": 0.390625,
+      "final_loss": 1.8546,
+      "steps": 2400,
+      "train_seconds": 174.211,
+      "seed": 0,
+      "eval_n": 512,
+      "eval_seed": 1024
+    },
+    {
+      "model": "attn-2L",
+      "block": "attn",
+      "layers": 2,
+      "pos_emb": "none",
+      "params": 106272,
+      "train_pairs": 16,
+      "train_seq_len": 33,
+      "eval_pairs": 32,
+      "eval_seq_len": 65,
+      "accuracy": 0.308594,
+      "final_loss": 1.8546,
+      "steps": 2400,
+      "train_seconds": 174.211,
+      "seed": 0,
+      "eval_n": 512,
+      "eval_seed": 1032
+    }
+  ]
+}

@@ -1164,10 +1164,10 @@ final stage must equal `--train-pairs`), and `attn-2L` `NoPE` was run as
   and final loss is measured on the training length, so the two losses
   are not directly comparable as solution quality. Accuracy at the
   trained length is the cleaner cross-arm comparison here.
-- **Scope caveat.** Equal spans (400/400/400) only. Unequal spans
-  (e.g. a longer final stage), or staging combined with a larger step
-  budget, are not covered here. The seed question is covered by the
-  follow-up below.
+- **Scope caveat.** Equal spans (400/400/400) only at this budget.
+  Unequal spans (e.g. a longer final stage) and staging combined with
+  a larger step budget are covered by the budget follow-up below. The
+  seed question is covered by the follow-up below.
 
 #### Multi-seed follow-up: 4→8→16 across seeds 0, 1, 2, 3, 4 (1,200 steps)
 
@@ -1202,6 +1202,39 @@ Mean ± SE over the five seeds (SE = sample SD / √5):
   gap should be read as roughly +10.4 ± 6.4 pt, since the
   single-switch arm remains the noisy one (sample SD 6.84 pt).
 
+#### Budget follow-up: 4→8→16 at 2,400 steps across seeds 0, 1, 2, 3, 4
+
+Two questions left open by the scope caveat above were tested under
+pre-registered protocols (one run per seed, no re-rolls; raw CSV/JSON
+in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
+`results/length_sweep_attn2L_t16_1200_nope_curric4816_w123.*`):
+
+- **Unequal spans (seed-0 pilot).** Stage weights 1,2,3 at 1,200 steps
+  (spans 200/400/600, final stage 1.5× the baseline) gave `p=16`
+  43.75% vs the seed-0 baseline 44.14% (Δ −0.39 pt): lengthening the
+  final stage does **not** move the plateau.
+- **Larger step budget (five seeds).** Doubling the budget to 2,400
+  steps with equal spans (800/800/800), replicated across seeds
+  1, 2, 3, 4 under the identical protocol:
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1.8546 | 94.34% | 83.59% | 67.77% | 51.95% | 39.06% | 30.86% |
+| 1 | 1.4710 | 92.58% | 77.93% | 67.77% | 49.61% | 39.06% | 31.05% |
+| 2 | 1.6476 | 91.99% | 71.88% | 61.52% | 48.05% | 37.11% | 31.05% |
+| 3 | 1.1904 | 93.36% | 75.20% | 64.45% | 44.92% | 36.33% | 28.71% |
+| 4 | 1.4691 | 92.58% | 75.59% | 58.79% | 48.44% | 40.62% | 31.45% |
+| **Mean ± SE (n=5)** | **1.5265 ± 0.1099** | **92.97% ± 0.41** | **76.84% ± 1.95** | **64.06% ± 1.76** | **48.59% ± 1.14** | **38.44% ± 0.77** | **30.63% ± 0.49** |
+
+- **Verdict: the doubled budget moves the plateau, modestly.** The
+  five-seed `p=16` mean is 48.59% ± 1.14 SE, i.e. D = +5.31 pt over
+  the 1,200-step plateau (43.28% ± 1.20 SE), and the approximate 95%
+  interval for the 2,400-step mean (46.35–50.84%) lies entirely above
+  43.28% — both pre-registered criteria for "the plateau moved" are
+  met. The gain is real but small: at 48.59% the arm remains far from
+  solved (`abs` 99.80%, `RoPE` 100.00% at 1,200 steps), so a larger
+  budget deepens the partial escape rather than breaking the barrier.
+
 ---
 
 ## ⚠️ Limitations
@@ -1218,8 +1251,9 @@ Mean ± SE over the five seeds (SE = sample SD / √5):
   the kernel-width sweep and the round-3 conv4 follow-ups (three seeds,
   with the conv4 1L/2L arms extended to five), the conv4 NoPE follow-up
   (three seeds), the `NoPE` curriculum 8→16 follow-up (five seeds,
-  0, 1, 2, 3, 4), and the multi-stage curriculum follow-up (five seeds,
-  0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
+  0, 1, 2, 3, 4), the multi-stage curriculum follow-up (five seeds,
+  0, 1, 2, 3, 4), and the 2,400-step multi-stage budget follow-up
+  (five seeds, 0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
   benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
   guaranteed, though runs are seeded and deterministic on a given setup.
