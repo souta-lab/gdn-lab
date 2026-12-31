@@ -1246,6 +1246,29 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   pilot — the binomial SE at `eval_n=512` is ≈2.2 pt near p≈0.5 — so
   the Δ is a signal, not a confirmed effect; a five-seed replication
   at 4,800 steps is the queued follow-up.
+- **Second doubling (five seeds, 4,800 steps).** The queued replication
+  ran seeds 1, 2, 3, 4 under the identical pre-registered protocol
+  (one run per seed, no re-rolls; raw CSV/JSON in
+  `results/length_sweep_attn2L_t16_4800_nope_curric4816_seed*.*`):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1.5750 | 97.27% | 85.55% | 69.73% | 57.03% | 42.97% | 33.98% |
+| 1 | 1.2211 | 95.51% | 86.72% | 75.59% | 61.13% | 46.48% | 34.96% |
+| 2 | 1.7687 | 95.12% | 78.52% | 66.02% | 54.10% | 41.41% | 30.66% |
+| 3 | 1.4968 | 94.53% | 78.91% | 67.19% | 49.41% | 43.95% | 31.25% |
+| 4 | 1.1020 | 93.55% | 83.20% | 66.80% | 55.27% | 41.60% | 34.38% |
+| **Mean ± SE (n=5)** | **1.4327 ± 0.1207** | **95.20% ± 0.61** | **82.58% ± 1.68** | **69.06% ± 1.75** | **55.39% ± 1.91** | **43.28% ± 0.93** | **33.05% ± 0.87** |
+
+  **Verdict: the second doubling also moves the plateau across
+  seeds.** The five-seed `p=16` mean at 4,800 steps is 55.39% ± 1.91
+  SE, i.e. +6.80 pt over the 2,400-step five-seed mean (48.59% ± 1.14
+  SE), and the approximate 95% interval for the 4,800-step mean
+  (51.64–59.14%) does not overlap the 2,400-step interval
+  (46.35–50.84%): under the pre-registered criteria the budget effect
+  is confirmed at multi-seed level, not just in the seed-0 pilot. The
+  arm remains far from solved, so the added budget continues to deepen
+  the partial escape rather than break the barrier.
 
 ---
 
@@ -1264,8 +1287,8 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   with the conv4 1L/2L arms extended to five), the conv4 NoPE follow-up
   (three seeds), the `NoPE` curriculum 8→16 follow-up (five seeds,
   0, 1, 2, 3, 4), the multi-stage curriculum follow-up (five seeds,
-  0, 1, 2, 3, 4), and the 2,400-step multi-stage budget follow-up
-  (five seeds, 0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
+  0, 1, 2, 3, 4), and the 2,400-step and 4,800-step multi-stage
+  budget follow-ups (five seeds, 0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
   benchmark verdict.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
   guaranteed, though runs are seeded and deterministic on a given setup.
