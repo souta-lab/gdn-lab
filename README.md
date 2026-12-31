@@ -1250,7 +1250,7 @@ not re-run). Mean ± SE over the five seeds (SE = sample SD / √5):
   The `abs` 8→16 curriculum arm averages `p=16` 81.64% ± 17.68 SE
   across the same five seeds (bimodal: 4/5 escape, seed 4 does not)
   against the constant baseline's uniform 10.90% ± 0.80 SE — a gap
-  of +70.74 pt. The baseline's tight spread (sample SD 1.79 pt at
+  of +70.74 pt. The baseline's tight spread (sample SD 1.78 pt at
   `p=16`) shows the plateau is the stable outcome of constant-LR
   training at this length, not a seed-0 accident. Seed 0 in fact
   sat at the favourable end of the baseline range (`p=16` 12.70%,
