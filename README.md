@@ -140,6 +140,7 @@ results/
   length_sweep.csv            # flat CSV dataset (72 rows: 3 train lengths x 4 models x 6 eval lengths)
   length_sweep.json           # JSON sidecar with full sweep config and rows
   length_sweep_conv4.csv      # conv4 GDN variants sweep CSV (36 rows: 3 train lengths x 2 models x 6 eval lengths)
+  length_sweep_conv4.json     # JSON sidecar for the conv4 GDN variants sweep
   length_sweep_nope.csv       # NoPE (--no-pos-emb) control sweep CSV (72 rows, same grid)
   length_sweep_conv4_nope.csv # conv4 1L NoPE sweep CSV (18 rows: 3 train lengths x 6 eval lengths)
   length_sweep_conv4_nope.json # JSON sidecar for the conv4 NoPE sweep
