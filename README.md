@@ -1234,6 +1234,18 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   met. The gain is real but small: at 48.59% the arm remains far from
   solved (`abs` 99.80%, `RoPE` 100.00% at 1,200 steps), so a larger
   budget deepens the partial escape rather than breaking the barrier.
+- **Second doubling (seed-0 pilot, 4,800 steps).** Doubling the budget
+  again to 4,800 steps with equal spans (1600/1600/1600), run once for
+  seed 0 under the same pre-registered protocol (no re-rolls; raw
+  CSV/JSON in `results/length_sweep_attn2L_t16_4800_nope_curric4816_seed0.*`),
+  gave final loss 1.5750 and `p=16` 57.03% (p=4 97.27%, p=8 85.55%,
+  p=12 69.73%, p=24 42.97%, p=32 33.98%). Against the paired 2,400-step
+  seed-0 value of 51.95% (identical eval seeds), Δ = +5.08 pt, which
+  clears the pre-registered +3 pt threshold for "signal": the budget
+  doubling moves the plateau further at seed 0. This is a single-seed
+  pilot — the binomial SE at `eval_n=512` is ≈2.2 pt near p≈0.5 — so
+  the Δ is a signal, not a confirmed effect; a five-seed replication
+  at 4,800 steps is the queued follow-up.
 
 ---
 
