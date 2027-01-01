@@ -1528,6 +1528,44 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   a saturation reading at seed-0 precision, not a confirmed null; per
   the pre-registered rule, no multi-seed replication at 9,600 steps
   is queued.
+- **Evaluation-precision extension (seed-0 pilot, `eval_n=4096`).**
+  Under `PREREG-4800-EVAL-EXTENSION.md` (registered at `559aea4`
+  before any run), the 4,800-step seed-0 run was re-measured once —
+  training identical in every respect, only `--eval-n 512 → 4096`
+  changed, no re-rolls (raw CSV/JSON in
+  `results/length_sweep_attn2L_t16_4800_nope_curric4816_seed0_eval4096.*`).
+  Final loss 1.5750, identical to the published seed-0 run, and the
+  full row is p=4 97.27%, p=8 85.18%, p=12 71.41%, p=16 60.13%,
+  p=24 43.41%, p=32 32.86%. Against the published seed-0
+  `eval_n=512` row, the primary endpoints move by Δ = +0.44 pt
+  (p=24, pre-registered consistency band |Δ| ≤ 4.6 pt) and
+  Δ = −1.12 pt (p=32, band |Δ| ≤ 4.4 pt); the p=16 consistency
+  check moves by Δ = +3.10 pt (flag threshold 4.6 pt). **Verdict:
+  Consistent** — both endpoints and the consistency check are
+  inside their pre-registered bands, so the published tail values
+  stand as measured and these 4096-eval values (binomial SE ≈
+  0.77 pt at p=24, ≈ 0.73 pt at p=32) become the higher-precision
+  seed-0 tail estimates, reported alongside — not replacing — the
+  512-eval values. Descriptive decay at 4096 precision:
+  p=16 → p=24 is 16.72 pt and p=24 → p=32 is 10.55 pt. Per the
+  registered follow-up rule, exactly one follow-up (seeds 1–4 under
+  this identical protocol) was queued and has since been executed
+  (next bullet).
+- **Evaluation-precision extension (five seeds, `eval_n=4096`).**
+  The §5 follow-up ran seeds 1, 2, 3, 4 exactly once each under the
+  identical protocol (no re-runs, no re-rolls; raw CSV/JSON in
+  `results/length_sweep_attn2L_t16_4800_nope_curric4816_seed*_eval4096.*`,
+  summary in `results/EVAL4096-5SEED-SUMMARY.md`). The five-seed
+  `eval_n=4096` means are `p=24` **41.62%** (across-seed SE 1.42 pt,
+  binomial SE of the mean 0.34 pt) and `p=32` **32.42%** (across-seed
+  SE 0.77 pt, binomial SE of the mean 0.33 pt). Per §4–§5 these are
+  reported **alongside — not replacing —** the published `eval_n=512`
+  five-seed means above (`p=24` 43.28% ± 0.93 SE, `p=32` 33.05% ±
+  0.87 SE); with the binomial contribution reduced to ≈0.34 pt, the
+  reported SE is dominated by genuine across-seed variance (94% of
+  observed variance at `p=24`, 82% at `p=32`). Every seed's final
+  loss is identical to its published `eval_n=512` run, confirming
+  only the evaluation size changed.
 
 ---
 
