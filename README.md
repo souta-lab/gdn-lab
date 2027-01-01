@@ -140,6 +140,7 @@ results/
   length_sweep.csv            # flat CSV dataset (72 rows: 3 train lengths x 4 models x 6 eval lengths)
   length_sweep.json           # JSON sidecar with full sweep config and rows
   length_sweep_conv4.csv      # conv4 GDN variants sweep CSV (36 rows: 3 train lengths x 2 models x 6 eval lengths)
+  length_sweep_conv4.json     # JSON sidecar for the conv4 GDN variants sweep
   length_sweep_nope.csv       # NoPE (--no-pos-emb) control sweep CSV (72 rows, same grid)
   length_sweep_conv4_nope.csv # conv4 1L NoPE sweep CSV (18 rows: 3 train lengths x 6 eval lengths)
   length_sweep_conv4_nope.json # JSON sidecar for the conv4 NoPE sweep
@@ -980,10 +981,18 @@ done
   `abs` reached 100.00% by 1,200 steps in Round 3) and to `gdn-conv4-1L`
   (abs, 600 steps: `p=16` 92.77%, `p=32` 60.55%).
 - **Scope caveat.** This rules out "just needs 1,200 steps" under the fixed
-  `seed=0`, `lr=3e-3` constant-schedule configuration; whether much longer
-  budgets (e.g., 2,400–4,000 steps), warmup/schedule tuning, or length
-  curriculum from `train_pairs=4/8` unlocks `train_pairs=16` for `attn-2L`
-  RoPE is a separate question.
+  `seed=0`, `lr=3e-3` constant-schedule configuration. The routes left open
+  at the time are covered by the follow-ups below: warmup + cosine changes
+  nothing material and a length curriculum from `train_pairs=4/8` breaks
+  the barrier completely, both at the same 1,200 steps (barrier dissection
+  and curriculum generality below). A much longer budget for this direct
+  (non-curriculum) RoPE arm itself was not run; the budget axis was
+  instead explored on the `NoPE` 4→8→16 curriculum arm, where doublings
+  to 2,400 and 4,800 steps move the plateau modestly but a third doubling
+  to 9,600 steps saturates at seed 0 (Δ −0.39 pt vs the paired 4,800-step
+  seed-0 run, inside the pre-registered no-signal band; see the budget
+  follow-up and Limitations below). "Just try 2,400–4,000 steps" is
+  therefore no longer the open frontier this caveat originally implied.
 
 #### Barrier dissection: LR schedule vs length curriculum (`attn-2L` RoPE, 1,200 steps)
 
@@ -1013,7 +1022,7 @@ The two candidate escape routes left open above were run at the **same
 
 | Arm | Steps | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| constant (0273 baseline) | 1,200 | 2.8014 | 29.88% | 19.34% | 13.87% | 11.91% | 11.72% | 7.81% |
+| constant (0273 baseline; mean ± SE, n=5) | 1,200 | 2.8612 ± 0.0370 | 27.62% ± 0.91 | 18.48% ± 0.52 | 12.27% ± 0.57 | 11.52% ± 0.86 | 8.95% ± 0.89 | 6.60% ± 0.48 |
 | (a) warmup + cosine | 1,200 | 2.7883 | 27.54% | 22.66% | 15.23% | 11.52% | 11.52% | 5.66% |
 | (b) curriculum 8→16 | 1,200 | **0.0011** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **99.22%** | **96.48%** |
 
@@ -1028,8 +1037,12 @@ The two candidate escape routes left open above were run at the **same
   solve (`train_pairs=8` converges to 100% — see the sweep above) and only
   then extending to 16 pairs is sufficient; no extra steps, no schedule
   tuning.
-- **Scope caveat.** Single seed (`seed=0`), one curriculum shape
-  (8→16, switch at step 600) and one warmup length (100). Whether a 4→16
+- **Scope caveat.** Single seed (`seed=0`) for the warmup+cosine and
+  curriculum arms as originally run, one curriculum shape
+  (8→16, switch at step 600) and one warmup length (100). The constant
+  baseline arm was later replicated across seeds 0, 1, 2, 3, 4 and its
+  row above is now the five-seed mean ± SE — see the follow-up below.
+  Whether a 4→16
   curriculum, a later switch point, or warmup+cosine *combined* with the
   curriculum changes the picture — and whether the same curriculum unlocks
   `abs`/`NoPE` at `train_pairs=16` — is covered by the follow-up below.
@@ -1063,9 +1076,9 @@ done
 
 | Arm | Steps | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `abs` constant (baseline) | 1,200 | 2.8079 | 31.45% | 20.51% | 11.72% | 12.70% | 8.59% | 4.49% |
+| `abs` constant (baseline; mean ± SE, n=5) | 1,200 | 2.8781 ± 0.0687 | 28.09% ± 1.34 | 18.48% ± 0.90 | 12.42% ± 0.41 | 10.90% ± 0.80 | 7.66% ± 0.55 | 5.94% ± 0.53 |
 | `abs` curriculum 8→16 | 1,200 | **0.0739** | **99.80%** | **99.61%** | **95.51%** | **99.80%** | 67.77% | 49.61% |
-| `NoPE` constant (baseline) | 1,200 | 2.9435 | 29.88% | 17.38% | 12.50% | 11.33% | 7.42% | 9.18% |
+| `NoPE` constant (baseline; mean ± SE, n=5) | 1,200 | 2.9475 ± 0.0191 | 27.11% ± 0.86 | 16.68% ± 0.40 | 12.62% ± 0.58 | 11.17% ± 0.91 | 8.87% ± 0.66 | 7.11% ± 0.61 |
 | `NoPE` curriculum 8→16 | 1,200 | 1.5772 | 86.91% | 64.45% | 53.12% | 40.04% | 30.08% | 26.95% |
 | `RoPE` curriculum 8→16 | 1,200 | **0.0011** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **99.22%** | **96.48%** |
 | `RoPE` curriculum 4→16 | 1,200 | **0.0005** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **97.66%** | **91.21%** |
@@ -1086,10 +1099,12 @@ done
   up to `p=16`, and near-identical extrapolation (`p=24` 97.66%,
   `p=32` 91.21%). What matters is entering below the barrier length and
   extending once, not which solvable length the curriculum starts from.
-- **Scope caveat.** Single seed (`seed=0`) for the `abs` and `RoPE`
-  arms, switch fixed at step 600 (half the budget) for all three arms.
-  The `NoPE` 8→16 arm was later replicated across seeds 0, 1, 2, 3, 4
-  — see the follow-up below. Whether a longer second phase or a
+- **Scope caveat.** Switch fixed at step 600 (half the budget) for
+  all three arms. Every arm in this section was later replicated
+  across seeds 0, 1, 2, 3, 4 — the `RoPE` 8→16, `NoPE` 8→16 and
+  `abs` 8→16 arms, and the `RoPE` 4→16 arm — and the `abs` and
+  `NoPE` constant baseline rows above are now also the five-seed
+  mean ± SE — see the follow-ups below. Whether a longer second phase or a
   multi-stage curriculum (e.g. 4→8→16) completes the `NoPE` escape, and
   whether `abs` extrapolation improves with a different switch point, is
   not covered here.
@@ -1099,8 +1114,11 @@ done
 The `NoPE` 8→16 seed-0 run above was replicated with training/init
 seeds 1, 2, 3 and 4 under the identical protocol (only `--seed`
 changed; eval generator seeds unchanged at `1000 + n_pairs`, one run
-per seed, no re-rolls). Mean ± SE over the five seeds
-(SE = sample SD / √5):
+per seed, no re-rolls; seed 0 is the original run in
+`results/length_sweep_attn2L_t16_1200_nope_curric816.{csv,json}`, the
+replications are in
+`results/length_sweep_attn2L_t16_1200_nope_curric816_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
 
 | Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -1127,6 +1145,233 @@ per seed, no re-rolls). Mean ± SE over the five seeds
   section's arm) — the gap is +10.43 pt with SE_diff 3.29 pt (see the multi-stage
   follow-up below), so the direction survives replication while the
   size of the gap carries the single-switch arm's wide spread.
+
+#### Multi-seed follow-up: `abs` 8→16 across seeds 0, 1, 2, 3, 4 (1,200 steps)
+
+The `abs` 8→16 seed-0 run above was replicated with training/init
+seeds 1, 2, 3 and 4 under the identical protocol (only `--seed`
+changed; eval generator seeds unchanged at `1000 + n_pairs`, one run
+per seed, no re-rolls; raw CSV/JSON in
+`results/length_sweep_attn2L_t16_1200_abs_curric816_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0.0739 | 99.80% | 99.61% | 95.51% | 99.80% | 67.77% | 49.61% |
+| 1 | 0.0056 | 100.00% | 100.00% | 96.88% | 99.80% | 65.43% | 48.63% |
+| 2 | 0.0083 | 100.00% | 97.07% | 99.41% | 99.61% | 64.45% | 48.83% |
+| 3 | 0.1207 | 98.44% | 98.05% | 95.12% | 98.05% | 64.26% | 47.07% |
+| 4 | 2.7921 | 25.78% | 19.34% | 14.45% | 10.94% | 8.98% | 5.66% |
+| **Mean ± SE (n=5)** | **0.6001 ± 0.5484** | **84.80% ± 14.76** | **82.81% ± 15.88** | **80.27% ± 16.47** | **81.64% ± 17.68** | **54.18% ± 11.32** | **39.96% ± 8.58** |
+
+- **The escape is bimodal across seeds: 4 of 5 seeds escape, one
+  does not escape at all.** Seeds 0–3 reproduce the seed-0 escape
+  tightly (`p=16` 98.05–99.80%, final loss 0.0056–0.1207), but
+  seed 4 stays on the unconverged plateau (final loss 2.7921,
+  `p=16` 10.94% — at the constant-baseline level of 12.70%). The
+  five-seed mean (`p=16` 81.64% ± 17.68 SE, sample SD 39.53 pt)
+  therefore averages two regimes rather than describing a typical
+  run; the median `p=16` is 99.61%. The three-seed interim numbers
+  (seeds 0, 1, 2: `p=16` 99.74% ± 0.07 SE) understated this risk:
+  at this budget the `abs` curriculum escape is usual but not
+  guaranteed.
+- **Among the escaping seeds, extrapolation stays at the seed-0
+  level.** Seeds 0–3 give `p=24` 64.26–67.77% and `p=32`
+  47.07–49.61%, so the in-distribution-only profile — full escape
+  at the trained length, no carry beyond it — holds for every seed
+  that escapes; seed 4 extrapolates at plateau level (8.98% /
+  5.66%), as expected for a run that never escaped.
+
+#### Multi-seed follow-up: `NoPE` constant-LR baseline across seeds 0, 1, 2, 3, 4 (1,200 steps)
+
+The constant-LR baseline of the curriculum-generality table above was
+replicated with training/init seeds 1, 2, 3 and 4 under the identical
+protocol (only `--seed` changed; `--lr-schedule constant`, eval
+generator seeds unchanged at `1000 + n_pairs`, one run per seed, no
+re-rolls; seed 0 is the original run in
+`results/length_sweep_attn2L_t16_1200_nope.{csv,json}`, the
+replications are in
+`results/length_sweep_attn2L_t16_1200_nope_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 2.9435 | 29.88% | 17.38% | 12.50% | 11.33% | 7.42% | 9.18% |
+| 1 | 2.9561 | 28.12% | 15.43% | 14.06% | 9.38% | 10.55% | 6.25% |
+| 2 | 2.9078 | 25.39% | 17.19% | 13.09% | 14.45% | 10.35% | 6.84% |
+| 3 | 2.9152 | 26.76% | 17.38% | 12.89% | 11.13% | 7.81% | 7.62% |
+| 4 | 3.0150 | 25.39% | 16.02% | 10.55% | 9.57% | 8.20% | 5.66% |
+| **Mean ± SE (n=5)** | **2.9475 ± 0.0191** | **27.11% ± 0.86** | **16.68% ± 0.40** | **12.62% ± 0.58** | **11.17% ± 0.91** | **8.87% ± 0.66** | **7.11% ± 0.61** |
+
+- **No seed escapes — the `NoPE` baseline is a plateau, seed by
+  seed.** All five seeds stay unconverged: final losses
+  2.9078–3.0150 (mean 2.9475 ± 0.0191 SE) and `p=16` 9.38–14.45%
+  (mean 11.17% ± 0.91 SE). The curriculum-generality table's `NoPE`
+  constant row is now this five-seed mean ± SE, so the baseline the
+  `NoPE` curriculum arms are compared against rests on five seeds,
+  as do the curriculum arms themselves.
+- **The contrast with the curriculum arms is not a seed artifact.**
+  The `NoPE` 8→16 curriculum arm averages `p=16` 32.85% ± 3.06 SE
+  across the same five seeds against the constant baseline's
+  11.17% ± 0.91 SE — a gap of +21.68 pt — and the multi-stage
+  4→8→16 arm averages 43.28% ± 1.20 SE. The baseline's tight spread
+  (sample SD 2.04 pt at `p=16`) shows the plateau is the stable
+  outcome of constant-LR training at this length, not a seed-0
+  accident; seed 0 (`p=16` 11.33%) in fact sits almost exactly on
+  the five-seed mean, so the single-seed table neither flattered nor
+  understated this baseline.
+
+#### Multi-seed follow-up: `abs` constant-LR baseline across seeds 0, 1, 2, 3, 4 (1,200 steps)
+
+The constant-LR baseline of the curriculum-generality table above was
+replicated with training/init seeds 1, 2, 3 and 4 under the identical
+protocol (only `--seed` changed; `--lr-schedule constant`, eval
+generator seeds unchanged at `1000 + n_pairs`, one run per seed, no
+re-rolls; seed 0 is the original run in
+`results/length_sweep_attn2L_t16_1200_abs.{csv,json}`, the
+replications are in
+`results/length_sweep_attn2L_t16_1200_abs_seed{1,2,3,4}.{csv,json}` —
+first produced in commit `1fcca3c` and carried over verbatim here,
+not re-run). Mean ± SE over the five seeds (SE = sample SD / √5):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 2.8079 | 31.45% | 20.51% | 11.72% | 12.70% | 8.59% | 4.49% |
+| 1 | 3.0249 | 27.73% | 17.77% | 13.67% | 9.57% | 6.64% | 6.25% |
+| 2 | 2.8154 | 26.37% | 17.77% | 12.70% | 12.70% | 8.79% | 4.88% |
+| 3 | 3.0499 | 30.66% | 15.82% | 11.33% | 10.74% | 6.05% | 7.03% |
+| 4 | 2.6925 | 24.22% | 20.51% | 12.70% | 8.79% | 8.20% | 7.03% |
+| **Mean ± SE (n=5)** | **2.8781 ± 0.0687** | **28.09% ± 1.34** | **18.48% ± 0.90** | **12.42% ± 0.41** | **10.90% ± 0.80** | **7.66% ± 0.55** | **5.94% ± 0.53** |
+
+- **No seed escapes — the `abs` baseline is a plateau, seed by
+  seed.** All five seeds stay unconverged: final losses
+  2.6925–3.0499 (mean 2.8781 ± 0.0687 SE) and `p=16` 8.79–12.70%
+  (mean 10.90% ± 0.80 SE). The curriculum-generality table's `abs`
+  constant row is now this five-seed mean ± SE, so the baseline the
+  `abs` curriculum arm is compared against rests on five seeds, as
+  does the curriculum arm itself.
+- **The contrast with the curriculum arm is not a seed artifact.**
+  The `abs` 8→16 curriculum arm averages `p=16` 81.64% ± 17.68 SE
+  across the same five seeds (bimodal: 4/5 escape, seed 4 does not)
+  against the constant baseline's uniform 10.90% ± 0.80 SE — a gap
+  of +70.74 pt. The baseline's tight spread (sample SD 1.78 pt at
+  `p=16`) shows the plateau is the stable outcome of constant-LR
+  training at this length, not a seed-0 accident. Seed 0 in fact
+  sat at the favourable end of the baseline range (`p=16` 12.70%,
+  the joint highest), so the single-seed table slightly flattered
+  the baseline.
+
+#### Multi-seed follow-up: `RoPE` constant-LR baseline across seeds 0, 1, 2, 3, 4 (1,200 steps)
+
+The constant-LR baseline of the barrier-dissection table above was
+replicated with training/init seeds 1, 2, 3 and 4 under the identical
+protocol (only `--seed` changed; `--lr-schedule constant`, eval
+generator seeds unchanged at `1000 + n_pairs`, one run per seed, no
+re-rolls; seed 0 is the original run in
+`results/length_sweep_attn2L_t16_1200_rope.{csv,json}`, the
+replications are in
+`results/length_sweep_attn2L_t16_1200_rope_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 2.8014 | 29.88% | 19.34% | 13.87% | 11.91% | 11.72% | 7.81% |
+| 1 | 2.9857 | 28.32% | 16.80% | 12.50% | 8.40% | 7.03% | 5.08% |
+| 2 | 2.7924 | 28.91% | 19.53% | 12.70% | 12.11% | 10.35% | 6.45% |
+| 3 | 2.8209 | 25.20% | 17.77% | 11.91% | 13.67% | 7.62% | 6.25% |
+| 4 | 2.9056 | 25.78% | 18.95% | 10.35% | 11.52% | 8.01% | 7.42% |
+| **Mean ± SE (n=5)** | **2.8612 ± 0.0370** | **27.62% ± 0.91** | **18.48% ± 0.52** | **12.27% ± 0.57** | **11.52% ± 0.86** | **8.95% ± 0.89** | **6.60% ± 0.48** |
+
+- **No seed escapes — the `RoPE` baseline is a plateau, seed by
+  seed.** All five seeds stay unconverged: final losses
+  2.7924–2.9857 (mean 2.8612 ± 0.0370 SE) and `p=16` 8.40–13.67%
+  (mean 11.52% ± 0.86 SE). The barrier-dissection table's constant
+  row is now this five-seed mean ± SE, so the baseline the `RoPE`
+  curriculum arms are compared against rests on five seeds, as do
+  the curriculum arms themselves.
+- **The contrast with the curriculum arms is not a seed artifact.**
+  The `RoPE` 8→16 curriculum arm averages `p=16` 99.69% ± 0.31 SE
+  across the same five seeds against the constant baseline's
+  11.52% ± 0.86 SE — a gap of +88.17 pt — and the 4→16 arm averages
+  100.00% ± 0.00 SE at `p=16`. The baseline's spread (sample SD
+  1.93 pt at `p=16`) shows the plateau is the stable outcome of
+  constant-LR training at this length, not a seed-0 accident; seed 0
+  (`p=16` 11.91%) sits close to the five-seed mean, so the
+  single-seed table neither flattered nor understated this
+  baseline. With the `abs` follow-up above, all three constant-LR
+  baselines in this section (`abs`, `NoPE` and `RoPE`) are at five
+  seeds.
+
+#### Multi-seed follow-up: `RoPE` 8→16 across seeds 0, 1, 2, 3, 4 (1,200 steps)
+
+The `RoPE` 8→16 seed-0 run above was replicated with training/init
+seeds 1, 2, 3 and 4 under the identical protocol (only `--seed`
+changed; eval generator seeds unchanged at `1000 + n_pairs`, one run
+per seed, no re-rolls; seed 0 is the original run in
+`results/length_sweep_attn2L_t16_1200_rope_curric.{csv,json}`, the
+replications are in
+`results/length_sweep_attn2L_t16_1200_rope_curric816_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0.0011 | 100.00% | 100.00% | 100.00% | 100.00% | 99.22% | 96.48% |
+| 1 | 0.0009 | 100.00% | 100.00% | 100.00% | 100.00% | 99.41% | 90.43% |
+| 2 | 0.0219 | 100.00% | 100.00% | 100.00% | 100.00% | 98.83% | 90.04% |
+| 3 | 0.0556 | 98.24% | 98.83% | 97.46% | 98.44% | 95.90% | 89.84% |
+| 4 | 0.0013 | 100.00% | 100.00% | 100.00% | 100.00% | 98.63% | 87.11% |
+| **Mean ± SE (n=5)** | **0.0161 ± 0.0107** | **99.65% ± 0.35** | **99.77% ± 0.23** | **99.49% ± 0.51** | **99.69% ± 0.31** | **98.40% ± 0.64** | **90.78% ± 1.54** |
+
+- **All five seeds escape — the RoPE escape is not a single-seed
+  artifact.** Every seed reaches `p=16` 98.44–100.00% (mean 99.69% ±
+  0.31 SE, sample SD 0.70 pt), in contrast to the `abs` arm above,
+  where one of five seeds stayed on the plateau. Final losses stay
+  low for all seeds (0.0009–0.0556); the two higher-loss seeds (2 and
+  3) still solve the trained length, so loss spread does not map to
+  an escape/no-escape split here.
+- **Extrapolation is strong for every seed, but seed 0 was the best
+  extrapolator.** `p=24` averages 98.40% ± 0.64 SE (range
+  95.90–99.41%) and `p=32` 90.78% ± 1.54 SE (range 87.11–96.48%):
+  the carry beyond the trained length holds across seeds, while the
+  single-seed `p=32` figure (96.48%) sits at the top of the range
+  and overstates the typical run by ~5.7 pt. With this follow-up,
+  all three 8→16 arms (`abs`, `NoPE`, `RoPE`) are at five seeds.
+
+#### Multi-seed follow-up: `RoPE` 4→16 across seeds 0, 1, 2, 3, 4 (1,200 steps)
+
+The `RoPE` 4→16 seed-0 run above was replicated with training/init
+seeds 1, 2, 3 and 4 under the identical protocol (only `--seed`
+changed; eval generator seeds unchanged at `1000 + n_pairs`, one run
+per seed, no re-rolls; seed 0 is the original run in
+`results/length_sweep_attn2L_t16_1200_rope_curric416.{csv,json}`, the
+replications are in
+`results/length_sweep_attn2L_t16_1200_rope_curric416_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0.0005 | 100.00% | 100.00% | 100.00% | 100.00% | 97.66% | 91.21% |
+| 1 | 0.0006 | 100.00% | 100.00% | 100.00% | 100.00% | 99.80% | 97.66% |
+| 2 | 0.0019 | 100.00% | 99.80% | 99.80% | 100.00% | 97.27% | 85.94% |
+| 3 | 0.0007 | 100.00% | 100.00% | 100.00% | 100.00% | 99.41% | 97.27% |
+| 4 | 0.0006 | 100.00% | 100.00% | 100.00% | 100.00% | 98.63% | 91.41% |
+| **Mean ± SE (n=5)** | **0.0009 ± 0.0003** | **100.00% ± 0.00** | **99.96% ± 0.04** | **99.96% ± 0.04** | **100.00% ± 0.00** | **98.55% ± 0.49** | **92.70% ± 2.18** |
+
+- **All five seeds escape completely — verdict (b) holds across
+  seeds, not just for seed 0.** Every seed reaches `p=16` at exactly
+  100.00% (mean 100.00% ± 0.00 SE) with final losses in a tight
+  0.0005–0.0019 band — tighter than the 8→16 arm above (losses
+  0.0009–0.0556, `p=16` 99.69% ± 0.31 SE). The starting-length
+  insensitivity is therefore a property of the arm, not of the one
+  seed originally run.
+- **Extrapolation matches the 8→16 arm, with seed 0 mid-range this
+  time.** `p=24` averages 98.55% ± 0.49 SE (range 97.27–99.80%)
+  and `p=32` 92.70% ± 2.18 SE (range 85.94–97.66%), comparable to
+  8→16 (98.40% ± 0.64 / 90.78% ± 1.54). Seed 2 is the weakest
+  extrapolator (`p=32` 85.94%) despite solving the trained length
+  exactly, and the single-seed `p=32` figure (91.21%) sits near the
+  middle of the range rather than at its top. With this follow-up,
+  every curriculum arm in this section is at five seeds.
 
 #### Multi-stage curriculum: does 4→8→16 complete the `NoPE` escape? (1,200 steps)
 
@@ -1269,6 +1514,20 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   is confirmed at multi-seed level, not just in the seed-0 pilot. The
   arm remains far from solved, so the added budget continues to deepen
   the partial escape rather than break the barrier.
+- **Third doubling (seed-0 pilot, 9,600 steps).** Doubling the budget
+  once more to 9,600 steps with equal spans (3200/3200/3200), run once
+  for seed 0 under the same pre-registered protocol (no re-rolls; raw
+  CSV/JSON in `results/length_sweep_attn2L_t16_9600_nope_curric4816_seed0.*`),
+  gave final loss 1.2726 and `p=16` 56.64% (p=4 96.48%, p=8 84.18%,
+  p=12 71.88%, p=24 43.36%, p=32 34.96%). Against the paired 4,800-step
+  seed-0 value of 57.03% (identical eval seeds), Δ = −0.39 pt, which
+  falls inside the pre-registered |Δ| ≤ 2 pt band for "no signal": at
+  seed 0 the budget axis is saturated — a third doubling does not move
+  `p=16` beyond the 4,800-step level. This is a single-seed pilot —
+  the binomial SE at `eval_n=512` is ≈2.2 pt near p≈0.5 — so the Δ is
+  a saturation reading at seed-0 precision, not a confirmed null; per
+  the pre-registered rule, no multi-seed replication at 9,600 steps
+  is queued.
 - **Evaluation-precision extension (seed-0 pilot, `eval_n=4096`).**
   Under `PREREG-4800-EVAL-EXTENSION.md` (registered at `559aea4`
   before any run), the 4,800-step seed-0 run was re-measured once —
@@ -1290,7 +1549,23 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   512-eval values. Descriptive decay at 4096 precision:
   p=16 → p=24 is 16.72 pt and p=24 → p=32 is 10.55 pt. Per the
   registered follow-up rule, exactly one follow-up (seeds 1–4 under
-  this identical protocol) is queued.
+  this identical protocol) was queued and has since been executed
+  (next bullet).
+- **Evaluation-precision extension (five seeds, `eval_n=4096`).**
+  The §5 follow-up ran seeds 1, 2, 3, 4 exactly once each under the
+  identical protocol (no re-runs, no re-rolls; raw CSV/JSON in
+  `results/length_sweep_attn2L_t16_4800_nope_curric4816_seed*_eval4096.*`,
+  summary in `results/EVAL4096-5SEED-SUMMARY.md`). The five-seed
+  `eval_n=4096` means are `p=24` **41.62%** (across-seed SE 1.42 pt,
+  binomial SE of the mean 0.34 pt) and `p=32` **32.42%** (across-seed
+  SE 0.77 pt, binomial SE of the mean 0.33 pt). Per §4–§5 these are
+  reported **alongside — not replacing —** the published `eval_n=512`
+  five-seed means above (`p=24` 43.28% ± 0.93 SE, `p=32` 33.05% ±
+  0.87 SE); with the binomial contribution reduced to ≈0.34 pt, the
+  reported SE is dominated by genuine across-seed variance (94% of
+  observed variance at `p=24`, 82% at `p=32`). Every seed's final
+  loss is identical to its published `eval_n=512` run, confirming
+  only the evaluation size changed.
 
 ---
 
@@ -1309,9 +1584,25 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   with the conv4 1L/2L arms extended to five), the conv4 NoPE follow-up
   (three seeds), the `NoPE` curriculum 8→16 follow-up (five seeds,
   0, 1, 2, 3, 4), the multi-stage curriculum follow-up (five seeds,
-  0, 1, 2, 3, 4), and the 2,400-step and 4,800-step multi-stage
-  budget follow-ups (five seeds, 0, 1, 2, 3, 4). Treat the numbers as a reproducible smoke comparison, not a
+  0, 1, 2, 3, 4), the `abs` curriculum 8→16 follow-up (five seeds,
+  0, 1, 2, 3, 4), the `RoPE` curriculum 8→16 follow-up (five
+  seeds, 0, 1, 2, 3, 4), the `RoPE` curriculum 4→16 follow-up
+  (five seeds, 0, 1, 2, 3, 4), the `NoPE` constant-LR baseline
+  follow-up (five seeds, 0, 1, 2, 3, 4), the `RoPE`
+  constant-LR baseline follow-up (five seeds, 0, 1, 2, 3, 4), and
+  the `abs` constant-LR baseline follow-up (five seeds, 0, 1, 2, 3,
+  4), and the 2,400-step and 4,800-step multi-stage
+  budget follow-ups (five seeds, 0, 1, 2, 3, 4). The 9,600-step budget
+  follow-up is a seed-0 pilot only. Treat the numbers as a reproducible smoke comparison, not a
   benchmark verdict.
+- **Budget axis saturated at seed 0.** A third budget doubling (9,600
+  steps, seed-0 pilot) gave `p=16` 56.64% vs the paired 4,800-step
+  seed-0 value of 57.03% (Δ −0.39 pt), inside the pre-registered
+  |Δ| ≤ 2 pt no-signal band: more steps alone should not be expected to
+  move the `NoPE` 4→8→16 plateau beyond the 4,800-step level. This is a
+  saturation reading at seed-0 precision, not a confirmed null, and per
+  the pre-registered rule no multi-seed replication at 9,600 steps is
+  queued.
 - Exact bitwise reproducibility across PyTorch versions/hardware is not
   guaranteed, though runs are seeded and deterministic on a given setup.
 
