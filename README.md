@@ -1269,6 +1269,28 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
   is confirmed at multi-seed level, not just in the seed-0 pilot. The
   arm remains far from solved, so the added budget continues to deepen
   the partial escape rather than break the barrier.
+- **Evaluation-precision extension (seed-0 pilot, `eval_n=4096`).**
+  Under `PREREG-4800-EVAL-EXTENSION.md` (registered at `559aea4`
+  before any run), the 4,800-step seed-0 run was re-measured once —
+  training identical in every respect, only `--eval-n 512 → 4096`
+  changed, no re-rolls (raw CSV/JSON in
+  `results/length_sweep_attn2L_t16_4800_nope_curric4816_seed0_eval4096.*`).
+  Final loss 1.5750, identical to the published seed-0 run, and the
+  full row is p=4 97.27%, p=8 85.18%, p=12 71.41%, p=16 60.13%,
+  p=24 43.41%, p=32 32.86%. Against the published seed-0
+  `eval_n=512` row, the primary endpoints move by Δ = +0.44 pt
+  (p=24, pre-registered consistency band |Δ| ≤ 4.6 pt) and
+  Δ = −1.12 pt (p=32, band |Δ| ≤ 4.4 pt); the p=16 consistency
+  check moves by Δ = +3.10 pt (flag threshold 4.6 pt). **Verdict:
+  Consistent** — both endpoints and the consistency check are
+  inside their pre-registered bands, so the published tail values
+  stand as measured and these 4096-eval values (binomial SE ≈
+  0.77 pt at p=24, ≈ 0.73 pt at p=32) become the higher-precision
+  seed-0 tail estimates, reported alongside — not replacing — the
+  512-eval values. Descriptive decay at 4096 precision:
+  p=16 → p=24 is 16.72 pt and p=24 → p=32 is 10.55 pt. Per the
+  registered follow-up rule, exactly one follow-up (seeds 1–4 under
+  this identical protocol) is queued.
 
 ---
 
