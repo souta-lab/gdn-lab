@@ -1,0 +1,47 @@
+{
+  "config": {
+    "model": "GDN",
+    "params": 62056,
+    "steps": 300,
+    "log_every": 60,
+    "batch_size": 256,
+    "d_model": 64,
+    "heads": 4,
+    "layers": 1,
+    "n_pairs": 8,
+    "seed": 0,
+    "data_seed": 123,
+    "lr": 0.003,
+    "num_threads": 1,
+    "torch_version": "2.16.0+cpu"
+  },
+  "first_100pct_step": 60,
+  "wall_clock_s": 232.26,
+  "checkpoints": [
+    {
+      "step": 60,
+      "train_loss": 0.047524306923151016,
+      "train_acc": 1.0
+    },
+    {
+      "step": 120,
+      "train_loss": 0.0029008882120251656,
+      "train_acc": 1.0
+    },
+    {
+      "step": 180,
+      "train_loss": 0.001660209964029491,
+      "train_acc": 1.0
+    },
+    {
+      "step": 240,
+      "train_loss": 0.0011138163972645998,
+      "train_acc": 1.0
+    },
+    {
+      "step": 300,
+      "train_loss": 0.000809975084848702,
+      "train_acc": 1.0
+    }
+  ]
+}

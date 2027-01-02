@@ -1,0 +1,77 @@
+{
+  "config": {
+    "steps": 400,
+    "batch_size": 64,
+    "d_model": 64,
+    "heads": 4,
+    "layers": 1,
+    "n_pairs": 8,
+    "seed": 0,
+    "lr": 0.003,
+    "held_out_n": 512,
+    "held_out_seed_formula": "seed + 1",
+    "num_threads": 1,
+    "torch_version": "2.16.0+cpu"
+  },
+  "parameter_ratio": 1.0815672058003347,
+  "results": [
+    {
+      "model": "GDN",
+      "params": 62056,
+      "final_train_loss": 2.7148070335388184,
+      "held_out_accuracy": 0.166015625,
+      "wall_clock_s": 73.95,
+      "checkpoints": [
+        {
+          "step": 100,
+          "train_loss": 3.59674334526062,
+          "held_out_accuracy": 0.02734375
+        },
+        {
+          "step": 200,
+          "train_loss": 3.5288374423980713,
+          "held_out_accuracy": 0.048828125
+        },
+        {
+          "step": 300,
+          "train_loss": 3.0592355728149414,
+          "held_out_accuracy": 0.171875
+        },
+        {
+          "step": 400,
+          "train_loss": 2.7148070335388184,
+          "held_out_accuracy": 0.166015625
+        }
+      ]
+    },
+    {
+      "model": "Attention",
+      "params": 57376,
+      "final_train_loss": 2.599921941757202,
+      "held_out_accuracy": 0.1640625,
+      "wall_clock_s": 29.53,
+      "checkpoints": [
+        {
+          "step": 100,
+          "train_loss": 3.108839750289917,
+          "held_out_accuracy": 0.140625
+        },
+        {
+          "step": 200,
+          "train_loss": 2.9786617755889893,
+          "held_out_accuracy": 0.166015625
+        },
+        {
+          "step": 300,
+          "train_loss": 2.8576958179473877,
+          "held_out_accuracy": 0.197265625
+        },
+        {
+          "step": 400,
+          "train_loss": 2.599921941757202,
+          "held_out_accuracy": 0.1640625
+        }
+      ]
+    }
+  ]
+}

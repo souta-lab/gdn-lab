@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/python-%3E%3D3.10-blue" alt="Python >= 3.10">
   <img src="https://img.shields.io/badge/pytorch-CPU-orange" alt="PyTorch CPU">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
-  <img src="https://img.shields.io/badge/tests-36%20passed-brightgreen" alt="36 tests passed">
+  <img src="https://img.shields.io/badge/tests-55%20passed-brightgreen" alt="55 tests passed">
 </p>
 
 ---
@@ -126,9 +126,10 @@ src/gdn_lab/
   recall.py     # MQAR-lite data: interleaved key/value pairs + query
 scripts/
   bench_chunkwise.py # CPU latency & accuracy benchmark: recurrent vs chunkwise WY
-  train_recall.py    # trains both models on identical streams, prints a table
+  train_recall.py    # trains both models on identical streams, prints a table + saves raw JSON/CSV
   conv_probe.py      # GDN with vs without short depthwise convs on q/k/v (MQAR-lite)
   overfit_probe.py   # can GDN memorize a fixed 256-example set? (yes, see below)
+  round1_table.py    # recomputes and verifies README round-1 tables from results/round1_*.json
   round2.py          # round-2 hypothesis sweep (gate init / LR / state size / length)
   round2_table.py    # recomputes and verifies README round-2 tables from results/round2_*.json
   round3.py          # round-3 length generalization (train 8 pairs, eval 8..24 pairs)
@@ -136,6 +137,7 @@ scripts/
   length_sweep.py    # full train x eval sequence-length sweep CLI (CSV + JSON output)
 results/
   bench_chunkwise.json        # CPU recurrent vs chunkwise/WY benchmark measurements
+  round1_*.{json,csv}         # 4 round-1 raw runs (recomputed by scripts/round1_table.py)
   conv_probe_k{2,4,8}_seed{0,1,2}.{json,csv} # conv_probe multi-seed raw runs
   round2_<name>.{json,csv}    # 22 round-2 raw runs (recomputed by scripts/round2_table.py)
   round3.json                 # machine-readable round-3 measurements and provenance
@@ -158,6 +160,9 @@ results/
 tests/
   test_gdn.py          # invariants, Householder & chunkwise WY equivalence, gradients, gates, data sanity
   test_length_sweep.py # CLI parsing, grid validation, deterministic CSV/JSON output
+  test_round1.py       # round-1 raw-output coverage, save_raw, and round1_table.verify()
+  test_round2.py       # round-2 raw-output coverage, save_raw, and round2_table.verify()
+  test_round3.py       # round-3 length-generalization helpers and round3_table.verify()
 ```
 
 ---
@@ -168,7 +173,7 @@ tests/
 python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 
-.venv/bin/python -m pytest -q          # 36 passed
+.venv/bin/python -m pytest -q          # 55 passed
 .venv/bin/python scripts/bench_chunkwise.py
 .venv/bin/python scripts/train_recall.py
 ```
@@ -246,10 +251,19 @@ single layer** at this budget.
 
 ### Follow-up probes (same script / repo)
 
+Each run in `scripts/train_recall.py` and `scripts/overfit_probe.py` saves
+its raw output to `results/round1_*.json` / `.csv` by default (regenerated
+deterministically under PyTorch `2.16.0+cpu`, 1 CPU thread), and
+`.venv/bin/python scripts/round1_table.py` recomputes every Round 1 cell
+above and below with half-up tie checking. All headline and 1-layer probe
+cells plus 2-layer GDN and the overfit probe reproduce the original values
+exactly; 2-layer attention at 1,200 steps shifts from `98.63%` (505/512) to
+`100.00%` (512/512), leaving the conclusion unchanged.
+
 | Probe | Command | GDN | Attention |
 | --- | --- | ---: | ---: |
 | Longer training, 1 layer | `--steps 2000` | 19.14% | 19.92% |
-| Two layers, 1200 steps | `--layers 2 --steps 1200` | 18.75% | **98.63%** |
+| Two layers, 1200 steps | `--layers 2 --steps 1200` | 18.75% | **100.00%** |
 | Overfit sanity (fixed 256 examples) | `scripts/overfit_probe.py` | **100% train acc. in 60 steps** | - |
 
 ### Reading the results
@@ -358,7 +372,7 @@ averaging the 4-decimal printed losses):
 ## 🔁 Round 2: hypothesis sweep for the generalization gap
 
 Round 1 left a sharp question: why does a second layer take attention to
-98.63% while GDN stays at 18.75%, when the recurrence itself is provably
+100.00% while GDN stays at 18.75%, when the recurrence itself is provably
 correct (overfit probe: 100%)? Round 2 (`scripts/round2.py`; seed 0, the
 same held-out batch of 512; at this size ±~1.7 pt is one standard
 deviation) tests the four standard explanations. First, a control:
