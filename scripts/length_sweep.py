@@ -156,9 +156,24 @@ def evaluate(model: nn.Module, n_pairs: int, eval_n: int, seed: int = SEED) -> f
         return (model(tokens).argmax(-1) == target).float().mean().item()
 
 
+def _stage_spans(steps: int, stages, weights=None) -> list[list[int]]:
+    """Step spans [pairs, lo, hi] per stage; equal split unless weights."""
+    if weights is None:
+        n = len(stages)
+        return [[p, steps * i // n, steps * (i + 1) // n]
+                for i, p in enumerate(stages)]
+    total_w = sum(weights)
+    bounds = [0]
+    for w in weights:
+        bounds.append(bounds[-1] + w)
+    return [[p, steps * bounds[i] // total_w, steps * bounds[i + 1] // total_w]
+            for i, p in enumerate(stages)]
+
+
 def run_one(job: tuple) -> list[dict]:
     """Train one (model, train_pairs) combination; return CSV rows."""
     curriculum_stages = None
+    curriculum_stage_weights = None
     if len(job) == 6:
         name, train_pairs, steps, eval_pairs, eval_n, seed = job
         pos_mode = "abs"
@@ -174,6 +189,10 @@ def run_one(job: tuple) -> list[dict]:
         (name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode,
          lr_schedule, warmup_steps, curriculum_from,
          curriculum_stages) = job
+    elif len(job) == 12:
+        (name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode,
+         lr_schedule, warmup_steps, curriculum_from,
+         curriculum_stages, curriculum_stage_weights) = job
     else:
         (name, train_pairs, steps, eval_pairs, eval_n, seed, pos_mode,
          lr_schedule, warmup_steps, curriculum_from) = job
@@ -219,10 +238,14 @@ def run_one(job: tuple) -> list[dict]:
         if stages[-1] != train_pairs:
             raise ValueError(
                 f"final curriculum stage {stages[-1]} != train_pairs {train_pairs}")
-        n_stages = len(stages)
-        stage_spans = [
-            (stages[i], steps * i // n_stages, steps * (i + 1) // n_stages)
-            for i in range(n_stages)]
+        if curriculum_stage_weights is not None:
+            weights = [int(w) for w in curriculum_stage_weights]
+            if len(weights) != len(stages) or any(w <= 0 for w in weights):
+                raise ValueError(
+                    f"curriculum_stage_weights must be {len(stages)} "
+                    f"positive ints: {weights}")
+        stage_spans = [tuple(s) for s in _stage_spans(
+            steps, stages, curriculum_stage_weights)]
 
     def pairs_at(step: int) -> int:
         for pairs, lo, hi in stage_spans:
@@ -385,6 +408,12 @@ def main(argv: list[str] | None = None) -> None:
              "in pairs (e.g. 4,8,16); the step budget is split into equal "
              "spans, one per stage, and the final stage must equal each "
              "--train-pairs value. Conflicts with --curriculum-from")
+    parser.add_argument(
+        "--curriculum-stage-weights", type=parse_int_list, default=None,
+        help="optional per-stage step weights for --curriculum-stages "
+             "(e.g. 1,2,3 gives spans proportional to the weights, so the "
+             "final stage can be extended); default is equal spans. "
+             "Requires --curriculum-stages with the same count of stages")
     parser.add_argument("--eval-n", type=int, default=EVAL_N)
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument(
@@ -451,12 +480,22 @@ def main(argv: list[str] | None = None) -> None:
         if any(tp != stages[-1] for tp in args.train_pairs):
             parser.error("--curriculum-stages final stage must equal every "
                          "--train-pairs value")
+    if args.curriculum_stage_weights is not None:
+        if args.curriculum_stages is None:
+            parser.error("--curriculum-stage-weights requires "
+                         "--curriculum-stages")
+        if (len(args.curriculum_stage_weights) != len(args.curriculum_stages)
+                or any(w <= 0 for w in args.curriculum_stage_weights)):
+            parser.error("--curriculum-stage-weights must give one positive "
+                         "int per --curriculum-stages stage")
     use_pos_emb = pos_mode == "abs"
     pos_emb = {"abs": "abs", "nope": "none", "rope": "rope"}[pos_mode]
     jobs = [(name, tp, args.steps, args.eval_pairs, args.eval_n, args.seed,
              pos_mode, args.lr_schedule, args.warmup_steps,
              args.curriculum_from,
-             tuple(args.curriculum_stages) if args.curriculum_stages else None)
+             tuple(args.curriculum_stages) if args.curriculum_stages else None,
+             tuple(args.curriculum_stage_weights)
+             if args.curriculum_stage_weights else None)
             for tp in args.train_pairs for name in names]
     if args.jobs > 1:
         # Longest runs first so stragglers do not stretch parallel wall time.
@@ -515,10 +554,10 @@ def main(argv: list[str] | None = None) -> None:
                     args.steps // 2 if args.curriculum_from is not None
                     else None),
                 "curriculum_stages": args.curriculum_stages,
+                "curriculum_stage_weights": args.curriculum_stage_weights,
                 "curriculum_stage_spans": (
-                    [[p, args.steps * i // len(args.curriculum_stages),
-                      args.steps * (i + 1) // len(args.curriculum_stages)]
-                     for i, p in enumerate(args.curriculum_stages)]
+                    _stage_spans(args.steps, args.curriculum_stages,
+                                 args.curriculum_stage_weights)
                     if args.curriculum_stages else None),
                 "d_model": D_MODEL,
                 "heads": HEADS,
