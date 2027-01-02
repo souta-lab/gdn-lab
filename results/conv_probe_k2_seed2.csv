@@ -1,0 +1,3 @@
+model,conv_kernel_size,params,final_train_loss,held_out_accuracy,wall_clock_s
+GDN (no conv),0,62056,3.019994020462036,0.173828125,203.88
+GDN (conv2),2,62632,0.5655993223190308,0.8984375,211.92

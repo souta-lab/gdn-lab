@@ -1,0 +1,34 @@
+{
+  "config": {
+    "steps": 400,
+    "batch_size": 64,
+    "d_model": 64,
+    "heads": 4,
+    "n_pairs": 8,
+    "seed": 2,
+    "held_out_n": 512,
+    "held_out_seed_formula": "seed + 1",
+    "lr": 0.003,
+    "conv_kernel_size": 4,
+    "num_threads": 1,
+    "torch_version": "2.16.0+cpu"
+  },
+  "results": [
+    {
+      "model": "GDN (no conv)",
+      "conv_kernel_size": 0,
+      "params": 62056,
+      "final_train_loss": 3.019994020462036,
+      "held_out_accuracy": 0.173828125,
+      "wall_clock_s": 163.02
+    },
+    {
+      "model": "GDN (conv4)",
+      "conv_kernel_size": 4,
+      "params": 63016,
+      "final_train_loss": 0.35749512910842896,
+      "held_out_accuracy": 0.927734375,
+      "wall_clock_s": 239.82
+    }
+  ]
+}

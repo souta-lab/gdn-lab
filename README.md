@@ -315,11 +315,18 @@ done
 ```
 
 Mean ± SE over the three seeds (SE = sample SD / √3; paired Δ is
-`conv_k − no_conv` on each seed):
+`conv_k − no_conv` on each seed). Each run above now saves its raw
+per-seed results to `results/conv_probe_k{k}_seed{s}.json` / `.csv`
+(`scripts/conv_probe.py` writes them by default), and the table can be
+recomputed from those committed raw files with
+`.venv/bin/python scripts/conv_probe_table.py`. Recomputed from the raw
+files, every cell reproduces the table below except the no-conv final-loss
+mean, which is 2.8717 at full precision (an earlier 2.8716 came from
+averaging the 4-decimal printed losses):
 
 | Model | Params | Seed 0 | Seed 1 | Seed 2 | Final loss (mean ± SE) | Held-out (mean ± SE) | Δ vs no conv (pt) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| GDN (no conv) | 62,056 | 16.60% | 15.82% | 17.38% | 2.8716 ± 0.0882 | 16.60% ± 0.45 | — |
+| GDN (no conv) | 62,056 | 16.60% | 15.82% | 17.38% | 2.8717 ± 0.0882 | 16.60% ± 0.45 | — |
 | GDN (conv2) | 62,632 | 26.37% | 19.92% | 89.84% | 1.9766 ± 0.7055 | **45.38% ± 22.31** | +28.78 ± 21.90 |
 | GDN (conv4) | 63,016 | 22.46% | 62.11% | 92.77% | 1.4719 ± 0.6528 | **59.11% ± 20.35** | +42.51 ± 20.16 |
 | GDN (conv8) | 63,784 | 28.32% | 88.48% | 66.60% | 1.4148 ± 0.6143 | **61.13% ± 17.58** | +44.53 ± 17.75 |
