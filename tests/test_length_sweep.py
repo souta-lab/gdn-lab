@@ -235,6 +235,25 @@ def test_run_one_multi_stage_curriculum_tiny():
     assert all(r["train_pairs"] == 16 and r["steps"] == 6 for r in rows)
 
 
+def test_stage_spans_weights():
+    assert sweep._stage_spans(1200, [4, 8, 16]) == [
+        [4, 0, 400], [8, 400, 800], [16, 800, 1200]]
+    assert sweep._stage_spans(1200, [4, 8, 16], [1, 2, 3]) == [
+        [4, 0, 200], [8, 200, 600], [16, 600, 1200]]
+    assert sweep._stage_spans(2400, [4, 8, 16]) == [
+        [4, 0, 800], [8, 800, 1600], [16, 1600, 2400]]
+
+
+def test_run_one_weighted_multi_stage_curriculum_tiny():
+    # 12 steps over stages (4, 8, 16) with weights (1, 2, 3):
+    # spans of 2 / 4 / 6 steps.
+    rows = sweep.run_one(("attn-2L", 16, 12, [4, 16], 16, 0,
+                          "nope", "constant", sweep.WARMUP_STEPS, None,
+                          (4, 8, 16), (1, 2, 3)))
+    assert len(rows) == 2
+    assert all(r["train_pairs"] == 16 and r["steps"] == 12 for r in rows)
+
+
 def test_run_one_multi_stage_rejects_bad_stages():
     import pytest
     with pytest.raises(ValueError):
