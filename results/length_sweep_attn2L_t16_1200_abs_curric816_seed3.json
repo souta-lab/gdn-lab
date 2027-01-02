@@ -25,6 +25,7 @@
     "curriculum_from_pairs": 8,
     "curriculum_switch_step": 600,
     "curriculum_stages": null,
+    "curriculum_stage_weights": null,
     "curriculum_stage_spans": null,
     "d_model": 64,
     "heads": 4,
@@ -51,7 +52,7 @@
       "accuracy": 0.984375,
       "final_loss": 0.120689,
       "steps": 1200,
-      "train_seconds": 80.563,
+      "train_seconds": 56.388,
       "seed": 3,
       "eval_n": 512,
       "eval_seed": 1004
@@ -69,7 +70,7 @@
       "accuracy": 0.980469,
       "final_loss": 0.120689,
       "steps": 1200,
-      "train_seconds": 80.563,
+      "train_seconds": 56.388,
       "seed": 3,
       "eval_n": 512,
       "eval_seed": 1008
@@ -87,7 +88,7 @@
       "accuracy": 0.951172,
       "final_loss": 0.120689,
       "steps": 1200,
-      "train_seconds": 80.563,
+      "train_seconds": 56.388,
       "seed": 3,
       "eval_n": 512,
       "eval_seed": 1012
@@ -105,7 +106,7 @@
       "accuracy": 0.980469,
       "final_loss": 0.120689,
       "steps": 1200,
-      "train_seconds": 80.563,
+      "train_seconds": 56.388,
       "seed": 3,
       "eval_n": 512,
       "eval_seed": 1016
@@ -123,7 +124,7 @@
       "accuracy": 0.642578,
       "final_loss": 0.120689,
       "steps": 1200,
-      "train_seconds": 80.563,
+      "train_seconds": 56.388,
       "seed": 3,
       "eval_n": 512,
       "eval_seed": 1024
@@ -141,7 +142,7 @@
       "accuracy": 0.470703,
       "final_loss": 0.120689,
       "steps": 1200,
-      "train_seconds": 80.563,
+      "train_seconds": 56.388,
       "seed": 3,
       "eval_n": 512,
       "eval_seed": 1032
