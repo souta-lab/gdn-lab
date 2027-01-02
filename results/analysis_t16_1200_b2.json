@@ -1,0 +1,148 @@
+{
+  "seed0_ref": {
+    "source": "wt-0261/results/analysis_t16_1200.json (identical in wt-0265)",
+    "conv4_abs": {
+      "final_loss": 0.058028,
+      "params": 66088,
+      "steps": 1200,
+      "seed": 0,
+      "train_seconds": 2164.314,
+      "acc": {
+        "4": 1.0,
+        "8": 1.0,
+        "12": 0.994141,
+        "16": 0.96875,
+        "24": 0.841797,
+        "32": 0.669922
+      },
+      "key_mean_le16": 0.990723
+    },
+    "conv4_nope": {
+      "final_loss": 0.288113,
+      "params": 61928,
+      "steps": 1200,
+      "seed": 0,
+      "train_seconds": 1711.104,
+      "acc": {
+        "4": 1.0,
+        "8": 0.982422,
+        "12": 0.955078,
+        "16": 0.900391,
+        "24": 0.806641,
+        "32": 0.699219
+      },
+      "key_mean_le16": 0.959473
+    },
+    "gap_abs_minus_nope_key_pt": 3.12,
+    "verdict": "NoPE convergence delay primary (position not required)"
+  },
+  "seed1": {
+    "conv4_abs": {
+      "source_csv": "results/length_sweep_t16_1200_s1_abs.csv",
+      "model": "gdn-conv4-1L",
+      "pos_emb": "abs",
+      "params": 66088,
+      "steps": 1200,
+      "seed": 1,
+      "eval_n": 512,
+      "final_loss": 0.120117,
+      "train_seconds": 1189.135,
+      "acc": {
+        "4": 1.0,
+        "8": 0.998047,
+        "12": 0.992188,
+        "16": 0.990234,
+        "24": 0.884766,
+        "32": 0.757812
+      },
+      "key_mean_le16": 0.995117,
+      "extrap_mean_gt16": 0.821289
+    },
+    "conv4_nope": {
+      "source_csv": "results/length_sweep_t16_1200_s1_nope.csv",
+      "model": "gdn-conv4-1L",
+      "pos_emb": "none",
+      "params": 61928,
+      "steps": 1200,
+      "seed": 1,
+      "eval_n": 512,
+      "final_loss": 0.074051,
+      "train_seconds": 1172.802,
+      "acc": {
+        "4": 1.0,
+        "8": 0.994141,
+        "12": 0.976562,
+        "16": 0.953125,
+        "24": 0.867188,
+        "32": 0.728516
+      },
+      "key_mean_le16": 0.980957,
+      "extrap_mean_gt16": 0.797852
+    },
+    "gap_abs_minus_nope_key_pt": 1.42,
+    "abs_gap_key_pt": 1.42,
+    "verdict": "NoPE convergence delay primary (position not required)"
+  },
+  "seed2": {
+    "conv4_abs": {
+      "source_csv": "results/length_sweep_t16_1200_s2_abs.csv",
+      "model": "gdn-conv4-1L",
+      "pos_emb": "abs",
+      "params": 66088,
+      "steps": 1200,
+      "seed": 2,
+      "eval_n": 512,
+      "final_loss": 0.230217,
+      "train_seconds": 1260.843,
+      "acc": {
+        "4": 0.869141,
+        "8": 0.914062,
+        "12": 0.882812,
+        "16": 0.90625,
+        "24": 0.648438,
+        "32": 0.505859
+      },
+      "key_mean_le16": 0.893066,
+      "extrap_mean_gt16": 0.577148
+    },
+    "conv4_nope": {
+      "source_csv": "results/length_sweep_t16_1200_s2_nope.csv",
+      "model": "gdn-conv4-1L",
+      "pos_emb": "none",
+      "params": 61928,
+      "steps": 1200,
+      "seed": 2,
+      "eval_n": 512,
+      "final_loss": 0.053448,
+      "train_seconds": 1128.779,
+      "acc": {
+        "4": 1.0,
+        "8": 0.994141,
+        "12": 0.984375,
+        "16": 0.974609,
+        "24": 0.914062,
+        "32": 0.830078
+      },
+      "key_mean_le16": 0.988281,
+      "extrap_mean_gt16": 0.87207
+    },
+    "gap_abs_minus_nope_key_pt": -9.52,
+    "abs_gap_key_pt": 9.52,
+    "verdict": "NoPE convergence delay primary (position not required)"
+  },
+  "summary_3seeds": {
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "conv4_abs_key_mean_le16_mean": 0.959635,
+    "conv4_abs_key_mean_le16_sd": 0.057693,
+    "conv4_nope_key_mean_le16_mean": 0.976237,
+    "conv4_nope_key_mean_le16_sd": 0.014973,
+    "conv4_abs_final_loss_mean": 0.136121,
+    "conv4_nope_final_loss_mean": 0.138537,
+    "gap_abs_minus_nope_key_pt_mean": -1.66
+  },
+  "overall_verdict_prereg_b2": "0261 verdict is seed-robust (NoPE convergence delay primary; position not required)"
+}
