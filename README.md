@@ -649,6 +649,13 @@ Per-seed NoPE rows:
 
 ## 📈 Sequence-length sweep CLI and CSV dataset
 
+**Rounding convention (five-seed tables).** Percentages in the
+five-seed tables in this README are rounded half-up to two decimal
+places (final losses to four); an exact
+`.xx5` tie always rounds up. This convention was adopted to unify four
+five-seed boundary cells that previously mixed half-up and half-even
+(`53.125`, `28.125`, `40.625`, `30.625`).
+
 `scripts/length_sweep.py` generalizes Round 3 into a full train-length by
 eval-length sweep CLI with flat CSV output (`results/length_sweep.csv`, 72
 rows) and an optional JSON sidecar (`results/length_sweep.json`).
@@ -1197,7 +1204,7 @@ Mean ± SE over the five seeds (SE = sample SD / √5):
 | Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 0 | 2.9435 | 29.88% | 17.38% | 12.50% | 11.33% | 7.42% | 9.18% |
-| 1 | 2.9561 | 28.12% | 15.43% | 14.06% | 9.38% | 10.55% | 6.25% |
+| 1 | 2.9561 | 28.13% | 15.43% | 14.06% | 9.38% | 10.55% | 6.25% |
 | 2 | 2.9078 | 25.39% | 17.19% | 13.09% | 14.45% | 10.35% | 6.84% |
 | 3 | 2.9152 | 26.76% | 17.38% | 12.89% | 11.13% | 7.81% | 7.62% |
 | 4 | 3.0150 | 25.39% | 16.02% | 10.55% | 9.57% | 8.20% | 5.66% |
@@ -1468,7 +1475,7 @@ in `results/length_sweep_attn2L_t16_2400_nope_curric4816*` and
 | 1 | 1.4710 | 92.58% | 77.93% | 67.77% | 49.61% | 39.06% | 31.05% |
 | 2 | 1.6476 | 91.99% | 71.88% | 61.52% | 48.05% | 37.11% | 31.05% |
 | 3 | 1.1904 | 93.36% | 75.20% | 64.45% | 44.92% | 36.33% | 28.71% |
-| 4 | 1.4691 | 92.58% | 75.59% | 58.79% | 48.44% | 40.62% | 31.45% |
+| 4 | 1.4691 | 92.58% | 75.59% | 58.79% | 48.44% | 40.63% | 31.45% |
 | **Mean ± SE (n=5)** | **1.5265 ± 0.1099** | **92.97% ± 0.41** | **76.84% ± 1.95** | **64.06% ± 1.76** | **48.59% ± 1.14** | **38.44% ± 0.77** | **30.63% ± 0.49** |
 
 - **Verdict: the doubled budget moves the plateau, modestly.** The
