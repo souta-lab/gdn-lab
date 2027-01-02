@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/python-%3E%3D3.10-blue" alt="Python >= 3.10">
   <img src="https://img.shields.io/badge/pytorch-CPU-orange" alt="PyTorch CPU">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
-  <img src="https://img.shields.io/badge/tests-36%20passed-brightgreen" alt="36 tests passed">
+  <img src="https://img.shields.io/badge/tests-49%20passed-brightgreen" alt="49 tests passed">
 </p>
 
 ---
@@ -128,6 +128,7 @@ scripts/
   bench_chunkwise.py # CPU latency & accuracy benchmark: recurrent vs chunkwise WY
   train_recall.py    # trains both models on identical streams, prints a table
   conv_probe.py      # GDN with vs without short depthwise convs on q/k/v (MQAR-lite)
+  conv_probe_table.py # Markdown table render + verify() with half-up tie check for probe rows
   overfit_probe.py   # can GDN memorize a fixed 256-example set? (yes, see below)
   round2.py          # round-2 hypothesis sweep (gate init / LR / state size / length)
   round3.py          # round-3 length generalization (train 8 pairs, eval 8..24 pairs)
@@ -153,6 +154,7 @@ results/
 tests/
   test_gdn.py          # invariants, Householder & chunkwise WY equivalence, gradients, gates, data sanity
   test_length_sweep.py # CLI parsing, grid validation, deterministic CSV/JSON output
+  test_conv_probe_table.py # T02 bench_chunkwise.json consistency, T05 table format, T06 half-up tie verify
 ```
 
 ---
@@ -163,7 +165,7 @@ tests/
 python3 -m venv .venv
 .venv/bin/python -m pip install -e '.[dev]'
 
-.venv/bin/python -m pytest -q          # 36 passed
+.venv/bin/python -m pytest -q          # 49 passed
 .venv/bin/python scripts/bench_chunkwise.py
 .venv/bin/python scripts/train_recall.py
 ```
