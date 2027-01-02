@@ -649,12 +649,17 @@ Per-seed NoPE rows:
 
 ## 📈 Sequence-length sweep CLI and CSV dataset
 
-**Rounding convention (five-seed tables).** Percentages in the
-five-seed tables in this README are rounded half-up to two decimal
-places (final losses to four); an exact
-`.xx5` tie always rounds up. This convention was adopted to unify four
-five-seed boundary cells that previously mixed half-up and half-even
-(`53.125`, `28.125`, `40.625`, `30.625`).
+**Rounding convention (all tables).** Percentages in the tables in
+this README are rounded half-up to two decimal places (final losses
+to four); an exact `.xx5` tie always rounds up. This convention was
+adopted to unify four five-seed boundary cells that previously mixed
+half-up and half-even (`53.125`, `28.125`, `40.625`, `30.625`), and a
+follow-up audit of every remaining table extended it to six more
+cells that had used half-even: `28.125` in the main sweep table
+(`gdn-2L`, train 8, p=4), the `-3.125` pt delta for `gdn-1L` at
+train 4, p=4, `90.625` in the RoPE sweep and 3-way comparison tables
+(`attn-2L`, train 4, p=12), and `53.125` in the two curriculum tables
+(`attn-2L` NoPE 8->16, p=12).
 
 `scripts/length_sweep.py` generalizes Round 3 into a full train-length by
 eval-length sweep CLI with flat CSV output (`results/length_sweep.csv`, 72
@@ -694,7 +699,7 @@ an absolute-position baseline:
 | 4 (9 tok) | `attn-2L` | 0.0069 | **99.80%** | **46.48%** | **33.20%** | **20.70%** | **16.99%** | **16.21%** |
 | 8 (17 tok) | `gdn-1L` | 2.8449 | 29.10% | 19.73% | 12.30% | 10.55% | 7.62% | 7.23% |
 | 8 (17 tok) | `attn-1L` | 2.4745 | 29.10% | 22.66% | 16.99% | 13.28% | 12.11% | 7.62% |
-| 8 (17 tok) | `gdn-2L` | 2.5685 | 28.12% | 16.99% | 13.09% | 10.94% | 7.23% | 7.81% |
+| 8 (17 tok) | `gdn-2L` | 2.5685 | 28.13% | 16.99% | 13.09% | 10.94% | 7.23% | 7.81% |
 | 8 (17 tok) | `attn-2L` | 1.6822 | **70.31%** | **52.54%** | **33.40%** | **23.44%** | **15.43%** | **14.26%** |
 | 16 (33 tok) | `gdn-1L` | 3.2873 | 22.66% | 15.43% | 11.52% | 8.59% | 7.42% | 6.64% |
 | 16 (33 tok) | `attn-1L` | 2.7287 | 29.10% | **19.53%** | **14.84%** | **14.84%** | **10.35%** | **9.57%** |
@@ -744,7 +749,7 @@ absolute positional embeddings in the tail, the same 72-row grid (`seed=0`,
 
 | Train pairs | Model | Δp=4 | Δp=8 | Δp=12 | Δp=16 | Δp=24 | Δp=32 |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 4 | `gdn-1L` | -3.12 | +1.56 | +0.98 | -1.37 | +1.56 | +0.00 |
+| 4 | `gdn-1L` | -3.13 | +1.56 | +0.98 | -1.37 | +1.56 | +0.00 |
 | 4 | `attn-1L` | -0.39 | -0.78 | -0.78 | +1.17 | +1.56 | +0.00 |
 | 4 | `gdn-2L` | -2.54 | -0.59 | +2.73 | +0.39 | +0.98 | +0.59 |
 | 4 | `attn-2L` | -15.04 | +12.30 | +11.13 | +8.40 | +4.88 | +2.93 |
@@ -884,7 +889,7 @@ length) was run under the exact same protocol as the abs and NoPE grids
 | 4 (9 tok) | `gdn-1L` | 1.6179 | 25.39% | 16.21% | 11.72% | 9.18% | 8.40% | 6.64% |
 | 4 (9 tok) | `attn-1L` | 1.6923 | 26.76% | 19.14% | 16.99% | 13.09% | 13.67% | 9.38% |
 | 4 (9 tok) | `gdn-2L` | 1.6544 | 25.39% | 14.84% | 11.72% | 10.16% | 8.20% | 6.45% |
-| 4 (9 tok) | `attn-2L` | 0.0022 | **100.00%** | **99.80%** | **90.62%** | **78.32%** | **50.39%** | **35.74%** |
+| 4 (9 tok) | `attn-2L` | 0.0022 | **100.00%** | **99.80%** | **90.63%** | **78.32%** | **50.39%** | **35.74%** |
 | 8 (17 tok) | `gdn-1L` | 2.8530 | 29.10% | 18.16% | 15.04% | 9.38% | 8.59% | 7.62% |
 | 8 (17 tok) | `attn-1L` | 2.6016 | 28.32% | 19.14% | 15.04% | 11.72% | 10.94% | 9.38% |
 | 8 (17 tok) | `gdn-2L` | 2.6508 | 27.73% | 16.99% | 10.55% | 10.74% | 7.81% | 5.27% |
@@ -909,7 +914,7 @@ lengths:
 | 4 (9 tok) | `attn-1L` | RoPE | 1.6923 | 26.76% | 19.14% | 16.99% | 13.09% | 13.67% | 9.38% |
 | 4 (9 tok) | `attn-2L` | abs | 0.0069 | 99.80% | 46.48% | 33.20% | 20.70% | 16.99% | 16.21% |
 | 4 (9 tok) | `attn-2L` | NoPE | 0.4381 | 84.77% | 58.79% | 44.34% | 29.10% | 21.88% | 19.14% |
-| 4 (9 tok) | `attn-2L` | RoPE | 0.0022 | **100.00%** | **99.80%** | **90.62%** | **78.32%** | **50.39%** | **35.74%** |
+| 4 (9 tok) | `attn-2L` | RoPE | 0.0022 | **100.00%** | **99.80%** | **90.63%** | **78.32%** | **50.39%** | **35.74%** |
 | 8 (17 tok) | `attn-1L` | abs | 2.4745 | 29.10% | 22.66% | 16.99% | 13.28% | 12.11% | 7.62% |
 | 8 (17 tok) | `attn-1L` | NoPE | 2.5612 | 27.73% | 19.34% | 13.28% | 12.89% | 11.13% | 8.01% |
 | 8 (17 tok) | `attn-1L` | RoPE | 2.6016 | 28.32% | 19.14% | 15.04% | 11.72% | 10.94% | 9.38% |
@@ -982,7 +987,7 @@ done
   3.0603 → 2.9435`, `p=16 9.96% → 11.33%`) stay on the same flat trajectory.
 - **No position scheme separates at 1,200 steps.** Across all six eval lengths,
   `RoPE − abs` stays within `−1.56` to `+3.32 pt` (`p=16`: `−0.78 pt`), and
-  `NoPE − abs` within `−3.12` to `+4.69 pt` (`p=16`: `−1.37 pt`) — all three
+  `NoPE − abs` within `−3.13` to `+4.69 pt` (`p=16`: `−1.37 pt`) — all three
   remain clustered in the low-accuracy regime, in sharp contrast to
   `train_pairs=8` (where `RoPE` already converged to 100.00% by 600 steps and
   `abs` reached 100.00% by 1,200 steps in Round 3) and to `gdn-conv4-1L`
@@ -1086,7 +1091,7 @@ done
 | `abs` constant (baseline; mean ± SE, n=5) | 1,200 | 2.8781 ± 0.0687 | 28.09% ± 1.34 | 18.48% ± 0.90 | 12.42% ± 0.41 | 10.90% ± 0.80 | 7.66% ± 0.55 | 5.94% ± 0.53 |
 | `abs` curriculum 8→16 | 1,200 | **0.0739** | **99.80%** | **99.61%** | **95.51%** | **99.80%** | 67.77% | 49.61% |
 | `NoPE` constant (baseline; mean ± SE, n=5) | 1,200 | 2.9475 ± 0.0191 | 27.11% ± 0.86 | 16.68% ± 0.40 | 12.62% ± 0.58 | 11.17% ± 0.91 | 8.87% ± 0.66 | 7.11% ± 0.61 |
-| `NoPE` curriculum 8→16 | 1,200 | 1.5772 | 86.91% | 64.45% | 53.12% | 40.04% | 30.08% | 26.95% |
+| `NoPE` curriculum 8→16 | 1,200 | 1.5772 | 86.91% | 64.45% | 53.13% | 40.04% | 30.08% | 26.95% |
 | `RoPE` curriculum 8→16 | 1,200 | **0.0011** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **99.22%** | **96.48%** |
 | `RoPE` curriculum 4→16 | 1,200 | **0.0005** | **100.00%** | **100.00%** | **100.00%** | **100.00%** | **97.66%** | **91.21%** |
 
@@ -1400,7 +1405,7 @@ final stage must equal `--train-pairs`), and `attn-2L` `NoPE` was run as
 | Arm | Steps | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `NoPE` constant (baseline) | 1,200 | 2.9435 | 29.88% | 17.38% | 12.50% | 11.33% | 7.42% | 9.18% |
-| `NoPE` curriculum 8→16 | 1,200 | 1.5772 | 86.91% | 64.45% | 53.12% | 40.04% | 30.08% | 26.95% |
+| `NoPE` curriculum 8→16 | 1,200 | 1.5772 | 86.91% | 64.45% | 53.13% | 40.04% | 30.08% | 26.95% |
 | `NoPE` curriculum 4→8→16 | 1,200 | 1.8355 | **90.43%** | **73.05%** | **57.62%** | **44.14%** | **37.89%** | **27.73%** |
 
 - **Verdict: no — the multi-stage curriculum does not complete the
