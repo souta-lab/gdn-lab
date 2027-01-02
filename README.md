@@ -1087,11 +1087,12 @@ The two candidate escape routes left open above were run at the **same
   solve (`train_pairs=8` converges to 100% — see the sweep above) and only
   then extending to 16 pairs is sufficient; no extra steps, no schedule
   tuning.
-- **Scope caveat.** Single seed (`seed=0`) for the warmup+cosine and
-  curriculum arms as originally run, one curriculum shape
-  (8→16, switch at step 600) and one warmup length (100). The constant
-  baseline arm was later replicated across seeds 0, 1, 2, 3, 4 and its
-  row above is now the five-seed mean ± SE — see the follow-up below.
+- **Scope caveat.** Single seed (`seed=0`) for the curriculum arm as
+  originally run, one curriculum shape (8→16, switch at step 600) and
+  one warmup length (100). The warmup+cosine arm was later replicated
+  across seeds 0, 1, 2, 3, 4, and the constant baseline arm was also
+  replicated across the same five seeds, its row above now being the
+  five-seed mean ± SE — see the follow-ups below.
   Whether a 4→16
   curriculum, a later switch point, or warmup+cosine *combined* with the
   curriculum changes the picture — and whether the same curriculum unlocks
@@ -1386,6 +1387,45 @@ Mean ± SE over the five seeds (SE = sample SD / √5):
   single-seed `p=32` figure (96.48%) sits at the top of the range
   and overstates the typical run by ~5.7 pt. With this follow-up,
   all three 8→16 arms (`abs`, `NoPE`, `RoPE`) are at five seeds.
+
+#### Multi-seed follow-up: `RoPE` warmup+cosine across seeds 0, 1, 2, 3, 4 (1,200 steps)
+
+The warmup+cosine arm (a) of the barrier-dissection section above was
+replicated with training/init seeds 1, 2, 3 and 4 under the identical
+protocol (only `--seed` changed; `--lr-schedule warmup-cosine
+--warmup-steps 100`, eval generator seeds unchanged at
+`1000 + n_pairs`, one run per seed, no re-rolls; seed 0 is the original
+run in `results/length_sweep_attn2L_t16_1200_rope_warmcos.{csv,json}`,
+the replications are in
+`results/length_sweep_attn2L_t16_1200_rope_warmcos_seed{1,2,3,4}.{csv,json}`).
+Mean ± SE over the five seeds (SE = sample SD / √5):
+
+| Seed | Final loss | p=4 | p=8 | p=12 | p=16 | p=24 | p=32 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 2.7883 | 27.54% | 22.66% | 15.23% | 11.52% | 11.52% | 5.66% |
+| 1 | 2.8419 | 26.37% | 22.07% | 16.02% | 16.80% | 11.91% | 8.79% |
+| 2 | 2.9608 | 28.71% | 20.70% | 16.21% | 14.45% | 11.91% | 9.57% |
+| 3 | 2.9812 | 27.34% | 23.05% | 12.89% | 15.04% | 8.59% | 5.86% |
+| 4 | 2.9514 | 24.61% | 16.21% | 12.11% | 12.70% | 9.18% | 9.18% |
+| **Mean ± SE (n=5)** | **2.9047 ± 0.0379** | **26.91% ± 0.69** | **20.94% ± 1.25** | **14.49% ± 0.84** | **14.10% ± 0.92** | **10.63% ± 0.72** | **7.81% ± 0.85** |
+
+- **No seed escapes — the negative verdict on LR-schedule tuning is
+  seed-robust.** All five seeds stay on the same unconverged plateau:
+  final losses 2.7883–2.9812 (mean 2.9047 ± 0.0379 SE) and `p=16`
+  11.52–16.80% (mean 14.10% ± 0.92 SE), nowhere near the curriculum
+  arms' 100.00% at the trained length. Warmup+cosine is not a
+  near-miss that a luckier seed would rescue; the barrier is a
+  length-entry problem across seeds, not just for seed 0.
+- **Seed 0 was, if anything, the flattering run for loss and the
+  pessimistic one for accuracy.** It has the lowest final loss of the
+  five (2.7883) yet the lowest `p=16` (11.52%, vs the 14.10% mean) —
+  within the plateau the loss and accuracy orderings do not even
+  agree, which is what an unconverged regime looks like. The
+  single-seed comparison against constant LR (`p=16` −0.39 pt)
+  understates the typical warmcos `p=16` by ~2.6 pt, but no reading
+  of the five seeds changes the conclusion. With this follow-up, the
+  warmup+cosine arm is also at five seeds; what remains single-shape
+  is the warmup length (100) and the schedule family itself.
 
 #### Multi-seed follow-up: `RoPE` 4→16 across seeds 0, 1, 2, 3, 4 (1,200 steps)
 
