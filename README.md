@@ -130,10 +130,14 @@ scripts/
   conv_probe.py      # GDN with vs without short depthwise convs on q/k/v (MQAR-lite)
   overfit_probe.py   # can GDN memorize a fixed 256-example set? (yes, see below)
   round2.py          # round-2 hypothesis sweep (gate init / LR / state size / length)
+  round2_table.py    # recomputes and verifies README round-2 tables from results/round2_*.json
   round3.py          # round-3 length generalization (train 8 pairs, eval 8..24 pairs)
+  round3_table.py    # recomputes and verifies README round-3 + follow-up tables from results/round3*.json
   length_sweep.py    # full train x eval sequence-length sweep CLI (CSV + JSON output)
 results/
   bench_chunkwise.json        # CPU recurrent vs chunkwise/WY benchmark measurements
+  conv_probe_k{2,4,8}_seed{0,1,2}.{json,csv} # conv_probe multi-seed raw runs
+  round2_<name>.{json,csv}    # 22 round-2 raw runs (recomputed by scripts/round2_table.py)
   round3.json                 # machine-readable round-3 measurements and provenance
   round3_conv4.json           # round-3 follow-up: conv4 GDN rows + deltas vs plain GDN
   round3_conv4_nope.json      # round-3 follow-up: conv4 1L NoPE (--no-pos-emb) seeds 0-2 + aggregate
@@ -359,7 +363,14 @@ correct (overfit probe: 100%)? Round 2 (`scripts/round2.py`; seed 0, the
 same held-out batch of 512; at this size ±~1.7 pt is one standard
 deviation) tests the four standard explanations. First, a control:
 **base-2L reproduces the round-1 number exactly (18.75%)**, so the
-sweep is directly comparable to round 1.
+sweep is directly comparable to round 1. Each run in `scripts/round2.py`
+now saves its raw output to `results/round2_<name>.json` / `.csv` by
+default, and all 22 runs are committed under `results/` (regenerated
+deterministically under PyTorch `2.16.0+cpu`, 1 CPU thread).
+`.venv/bin/python scripts/round2_table.py` recomputes every Round 2 cell
+below (including a half-up vs half-even tie check): 21 of 22 runs
+reproduce the original 2026-11-12 values exactly, while `big-attn` shifts
+by 1/512 examples (`12.89%` → `12.70%`), leaving the conclusion unchanged.
 
 ### (a) Residuals + LayerNorm: already present, not the missing piece
 
@@ -402,7 +413,7 @@ larger state for almost identical parameter counts:
 | a99-h2-1L | 32×32 | 2,048 | 61,796 | 16.60% |
 | a99-h1-1L | 64×64 | 4,096 | 61,666 | 16.99% |
 | big-1L (d=128, h=4) | 32×32 | 4,096 | 230,568 | 17.38% |
-| big-attn (d=128) | - | - | 213,024 | 12.89% |
+| big-attn (d=128) | - | - | 213,024 | 12.70% |
 
 2×–4× the state (and even ~4× the parameters overall) moves nothing.
 (One-layer attention at d=128 also fails: for attention on this task it
@@ -449,8 +460,12 @@ intact.
 ## 📏 Round 3: sequence-length generalization
 
 Round 3 (`scripts/round3.py`, raw numbers and provenance in
-`results/round3.json`) tests how GDN and causal attention generalize past the
-training sequence length on MQAR-lite.
+`results/round3.json`, `results/round3_conv4.json`, and
+`results/round3_conv4_nope.json`) tests how GDN and causal attention
+generalize past the training sequence length on MQAR-lite. Every table
+in this section and its five follow-ups can be recomputed from those
+committed raw files (with half-up tie checking) via
+`.venv/bin/python scripts/round3_table.py`.
 
 **Pre-registered setup.** Every model trains on `n_pairs=8` (sequence length
 17) for 1,200 steps (AdamW, lr 3e-3, constant schedule, batch 64, `d_model=64`,

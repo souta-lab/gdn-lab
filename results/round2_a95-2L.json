@@ -1,0 +1,17 @@
+{
+  "name": "a95-2L",
+  "params": 116720,
+  "steps": 1200,
+  "lr": 0.003,
+  "layers": 2,
+  "d_model": 64,
+  "heads": 4,
+  "alpha0": 0.95,
+  "beta0": 0.5,
+  "n_pairs": 8,
+  "schedule": "constant",
+  "loss": 2.196322202682495,
+  "acc": 0.1640625,
+  "seconds": 349.50164352699994,
+  "gates": "a=0.999 b=0.164 a=1.000 b=0.627"
+}

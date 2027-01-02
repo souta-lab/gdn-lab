@@ -26,3 +26,14 @@ def test_nope_model_drops_position_table_and_params():
     tokens = torch.randint(0, 64, (2, 17))
     out = model(tokens)
     assert out.shape == (2, 32)
+
+
+def test_round3_table_recomputes_all_followups():
+    table_script = Path(__file__).resolve().parents[1] / "scripts" / "round3_table.py"
+    tspec = importlib.util.spec_from_file_location("round3_table", table_script)
+    round3_table = importlib.util.module_from_spec(tspec)
+    tspec.loader.exec_module(round3_table)
+    checks, fails, ties = round3_table.verify()
+    assert checks == 112
+    assert fails == []
+    assert ties == []

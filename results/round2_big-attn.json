@@ -1,0 +1,17 @@
+{
+  "name": "big-attn",
+  "params": 213024,
+  "steps": 1200,
+  "lr": 0.003,
+  "layers": 1,
+  "d_model": 128,
+  "heads": 4,
+  "alpha0": 0.5,
+  "beta0": 0.5,
+  "n_pairs": 8,
+  "schedule": "constant",
+  "loss": 2.7714643478393555,
+  "acc": 0.126953125,
+  "seconds": 139.50085877000038,
+  "gates": "-"
+}

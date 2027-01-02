@@ -1,0 +1,17 @@
+{
+  "name": "base-1L",
+  "params": 62056,
+  "steps": 1200,
+  "lr": 0.003,
+  "layers": 1,
+  "d_model": 64,
+  "heads": 4,
+  "alpha0": 0.5,
+  "beta0": 0.5,
+  "n_pairs": 8,
+  "schedule": "constant",
+  "loss": 2.4173765182495117,
+  "acc": 0.16796875,
+  "seconds": 83.6310208939999,
+  "gates": "a=0.999 b=0.449"
+}

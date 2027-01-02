@@ -1,0 +1,17 @@
+{
+  "name": "big-1L",
+  "params": 230568,
+  "steps": 1200,
+  "lr": 0.003,
+  "layers": 1,
+  "d_model": 128,
+  "heads": 4,
+  "alpha0": 0.99,
+  "beta0": 0.5,
+  "n_pairs": 8,
+  "schedule": "constant",
+  "loss": 2.1644108295440674,
+  "acc": 0.173828125,
+  "seconds": 589.0814566130002,
+  "gates": "a=1.000 b=0.206"
+}

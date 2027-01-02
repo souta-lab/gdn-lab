@@ -1,0 +1,2 @@
+name,params,steps,lr,layers,d_model,heads,alpha0,beta0,n_pairs,schedule,loss,acc,seconds,gates
+base-p4,61544,1200,0.003,1,64,4,0.5,0.5,4,constant,1.6453832387924194,0.3046875,138.5001903000002,a=0.998 b=0.283

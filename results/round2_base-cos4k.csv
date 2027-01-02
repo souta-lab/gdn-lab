@@ -1,0 +1,2 @@
+name,params,steps,lr,layers,d_model,heads,alpha0,beta0,n_pairs,schedule,loss,acc,seconds,gates
+base-cos4k,62056,4000,0.003,1,64,4,0.5,0.5,8,cosine,1.9776475429534912,0.205078125,884.2003803520001,a=0.999 b=0.233

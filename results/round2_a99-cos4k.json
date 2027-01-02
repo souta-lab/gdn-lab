@@ -1,0 +1,17 @@
+{
+  "name": "a99-cos4k",
+  "params": 62056,
+  "steps": 4000,
+  "lr": 0.003,
+  "layers": 1,
+  "d_model": 64,
+  "heads": 4,
+  "alpha0": 0.99,
+  "beta0": 0.5,
+  "n_pairs": 8,
+  "schedule": "cosine",
+  "loss": 1.99613356590271,
+  "acc": 0.177734375,
+  "seconds": 398.59950815800005,
+  "gates": "a=1.000 b=0.198"
+}

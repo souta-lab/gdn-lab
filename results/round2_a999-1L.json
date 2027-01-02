@@ -1,0 +1,17 @@
+{
+  "name": "a999-1L",
+  "params": 62056,
+  "steps": 1200,
+  "lr": 0.003,
+  "layers": 1,
+  "d_model": 64,
+  "heads": 4,
+  "alpha0": 0.999,
+  "beta0": 0.5,
+  "n_pairs": 8,
+  "schedule": "constant",
+  "loss": 2.3102002143859863,
+  "acc": 0.158203125,
+  "seconds": 185.81678835900038,
+  "gates": "a=1.000 b=0.188"
+}

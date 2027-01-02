@@ -1,0 +1,17 @@
+{
+  "name": "a99-h2-1L",
+  "params": 61796,
+  "steps": 1200,
+  "lr": 0.003,
+  "layers": 1,
+  "d_model": 64,
+  "heads": 2,
+  "alpha0": 0.99,
+  "beta0": 0.5,
+  "n_pairs": 8,
+  "schedule": "constant",
+  "loss": 2.422973155975342,
+  "acc": 0.166015625,
+  "seconds": 266.697154468,
+  "gates": "a=1.000 b=0.312"
+}

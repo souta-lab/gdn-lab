@@ -11,6 +11,8 @@ Usage:
     .venv/bin/python scripts/round2.py --runs all
 """
 import argparse
+import csv
+import json
 import math
 from pathlib import Path
 import sys
@@ -95,6 +97,18 @@ RUNS: dict[str, dict] = {
 }
 
 
+def save_raw(result: dict, out_dir: Path) -> None:
+    """Save one run's raw result as JSON + CSV (conv_probe pattern)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = out_dir / f"round2_{result['name']}"
+    stem.with_suffix(".json").write_text(json.dumps(result, indent=2) + "\n")
+    with stem.with_suffix(".csv").open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(result))
+        writer.writeheader()
+        writer.writerow(result)
+    print(f"wrote raw results to {stem}.json and {stem}.csv", flush=True)
+
+
 def run_one(name: str, cfgd: dict) -> dict:
     seed = cfgd.get("seed", 0)
     steps = cfgd.get("steps", 1200)
@@ -166,6 +180,9 @@ def main() -> None:
                         help="comma-separated run names, or 'all'")
     parser.add_argument("--steps", type=int, default=None,
                         help="override step count for all selected runs")
+    parser.add_argument("--out-dir", default="results",
+                        help="directory for raw per-run results (.json + .csv); "
+                             "pass '' to disable saving")
     args = parser.parse_args()
     torch.set_num_threads(1)
     names = list(RUNS) if args.runs == "all" else [n.strip() for n in args.runs.split(",")]
@@ -173,7 +190,9 @@ def main() -> None:
         cfgd = dict(RUNS[name])
         if args.steps is not None and "steps" not in cfgd:
             cfgd["steps"] = args.steps
-        run_one(name, cfgd)
+        result = run_one(name, cfgd)
+        if args.out_dir:
+            save_raw(result, Path(args.out_dir))
 
 
 if __name__ == "__main__":

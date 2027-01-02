@@ -1,0 +1,17 @@
+{
+  "name": "base-p4",
+  "params": 61544,
+  "steps": 1200,
+  "lr": 0.003,
+  "layers": 1,
+  "d_model": 64,
+  "heads": 4,
+  "alpha0": 0.5,
+  "beta0": 0.5,
+  "n_pairs": 4,
+  "schedule": "constant",
+  "loss": 1.6453832387924194,
+  "acc": 0.3046875,
+  "seconds": 138.5001903000002,
+  "gates": "a=0.998 b=0.283"
+}

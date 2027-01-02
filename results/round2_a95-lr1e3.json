@@ -1,0 +1,17 @@
+{
+  "name": "a95-lr1e3",
+  "params": 62056,
+  "steps": 1200,
+  "lr": 0.001,
+  "layers": 1,
+  "d_model": 64,
+  "heads": 4,
+  "alpha0": 0.95,
+  "beta0": 0.5,
+  "n_pairs": 8,
+  "schedule": "constant",
+  "loss": 2.318301200866699,
+  "acc": 0.185546875,
+  "seconds": 246.0083268950002,
+  "gates": "a=1.000 b=0.337"
+}

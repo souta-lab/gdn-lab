@@ -1,0 +1,17 @@
+{
+  "name": "base-cos4k",
+  "params": 62056,
+  "steps": 4000,
+  "lr": 0.003,
+  "layers": 1,
+  "d_model": 64,
+  "heads": 4,
+  "alpha0": 0.5,
+  "beta0": 0.5,
+  "n_pairs": 8,
+  "schedule": "cosine",
+  "loss": 1.9776475429534912,
+  "acc": 0.205078125,
+  "seconds": 884.2003803520001,
+  "gates": "a=0.999 b=0.233"
+}

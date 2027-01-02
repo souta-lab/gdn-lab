@@ -1,0 +1,2 @@
+name,params,steps,lr,layers,d_model,heads,alpha0,beta0,n_pairs,schedule,loss,acc,seconds,gates
+big-attn,213024,1200,0.003,1,128,4,0.5,0.5,8,constant,2.7714643478393555,0.126953125,139.50085877000038,-
